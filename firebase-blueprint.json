@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Public profile, hero, resume metadata, and roadmap meta configuration stored under /siteContent/{docId}.",
+      "type": "object",
+      "properties": {
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Portfolio project case study.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "year": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "maxLength": 40 },
+        "pinned": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["id", "slug", "title", "summary", "year", "status", "pinned", "order"]
+    },
+    "RoadmapNode": {
+      "title": "RoadmapNode",
+      "description": "Milestone node on the AI Engineer learning roadmap.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phase": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "targetDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["done", "in_progress", "upcoming", "paused"] },
+        "progress": { "type": "number" },
+        "order": { "type": "number" },
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "required": ["id", "title", "phase", "status", "progress", "order", "x", "y"]
+    },
+    "UpdateEntry": {
+      "title": "UpdateEntry",
+      "description": "Achievement, certificate, project ship, or learning log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["Achievement", "Update", "Project", "Certificate", "Publication", "Talk", "Learning"]
+        },
+        "date": { "type": "string", "maxLength": 16, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "year": { "type": "string", "maxLength": 8 },
+        "excerpt": { "type": "string", "maxLength": 320 },
+        "body": { "type": "string", "maxLength": 8000 },
+        "featured": { "type": "boolean" }
+      },
+      "required": ["id", "slug", "title", "category", "date", "year", "excerpt", "body", "featured"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor contact submission (write-only for public, read/manage restricted to owner admin).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt", "read"]
+    }
+  },
+  "firestore": {
+    "/siteContent/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Public profile and roadmap metadata documents (profile, roadmapMeta)."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Portfolio project items."
+    },
+    "/roadmapNodes/{nodeId}": {
+      "schema": { "$ref": "#/entities/RoadmapNode" },
+      "description": "Editable AI Engineer roadmap nodes."
+    },
+    "/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/UpdateEntry" },
+      "description": "Achievements, certificates, and journal log updates."
+    },
+    "/socials/{socialId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Editable social link cards and popover metadata."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private contact form submissions (PII isolated to admin)."
+    }
+  }
+}

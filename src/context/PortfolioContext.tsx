@@ -1,0 +1,741 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  query,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  ADMIN_EMAIL,
+  INITIAL_CERTIFICATIONS,
+  INITIAL_EDUCATION,
+  INITIAL_EXPERIENCE,
+  INITIAL_PROFILE,
+  INITIAL_PROJECTS,
+  INITIAL_ROADMAP_META,
+  INITIAL_ROADMAP_NODES,
+  INITIAL_SKILLS,
+  INITIAL_SOCIALS,
+  INITIAL_UPDATES,
+} from '../data/seed';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+  testConnection,
+} from '../lib/firebase';
+import {
+  CertificationItem,
+  ContactMessage,
+  EducationItem,
+  ExperienceItem,
+  ProfileData,
+  ProjectItem,
+  RoadmapMeta,
+  RoadmapNode,
+  SkillGroup,
+  SocialLink,
+  ThemeMode,
+  UpdateEntry,
+} from '../types';
+
+const THEME_STORAGE_KEY = 'tc_portfolio_theme_v1';
+const LOCAL_CACHE_KEY = 'tc_portfolio_cache_v1';
+
+interface PortfolioContextValue {
+  // Navigation & transition
+  currentPath: string;
+  navigate: (to: string) => void;
+  wipePhase: 'idle' | 'enter' | 'exit';
+
+  // Theme & UI overlays
+  theme: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
+  setTheme: (mode: ThemeMode) => void;
+  cmdOpen: boolean;
+  setCmdOpen: (open: boolean) => void;
+  splashVisible: boolean;
+  dismissSplash: () => void;
+
+  // Data
+  profile: ProfileData;
+  projects: ProjectItem[];
+  roadmapNodes: RoadmapNode[];
+  roadmapMeta: RoadmapMeta;
+  updates: UpdateEntry[];
+  socials: SocialLink[];
+  education: EducationItem[];
+  experience: ExperienceItem[];
+  skills: SkillGroup[];
+  certifications: CertificationItem[];
+  messages: ContactMessage[];
+  loadingData: boolean;
+  syncStatus: 'idle' | 'saving' | 'saved' | 'error';
+
+  // Auth
+  authReady: boolean;
+  user: User | null;
+  isAdmin: boolean;
+  signInAsAdmin: () => Promise<void>;
+  signOutAdmin: () => Promise<void>;
+
+  // Public actions
+  submitContactMessage: (payload: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+    source?: string;
+  }) => Promise<void>;
+
+  // Admin CRUD actions
+  saveProfile: (next: ProfileData) => Promise<void>;
+  saveProject: (project: ProjectItem) => Promise<void>;
+  deleteProject: (projectId: string) => Promise<void>;
+  saveRoadmapNode: (node: RoadmapNode) => Promise<void>;
+  deleteRoadmapNode: (nodeId: string) => Promise<void>;
+  saveRoadmapMeta: (meta: RoadmapMeta) => Promise<void>;
+  saveUpdate: (entry: UpdateEntry) => Promise<void>;
+  deleteUpdate: (updateId: string) => Promise<void>;
+  saveSocial: (social: SocialLink) => Promise<void>;
+  toggleMessageRead: (id: string, read: boolean) => Promise<void>;
+  deleteMessage: (id: string) => Promise<void>;
+  seedInitialDataToCloud: () => Promise<void>;
+  loadMessages: () => Promise<void>;
+  exportBackupJson: () => string;
+  toast: { message: string; tone: 'info' | 'error' } | null;
+  showToast: (message: string, tone?: 'info' | 'error') => void;
+}
+
+const PortfolioContext = createContext<PortfolioContextValue | null>(null);
+
+function getSystemTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function PortfolioProvider({ children }: { children: React.ReactNode }) {
+  const [currentPath, setCurrentPath] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/',
+  );
+  const [wipePhase, setWipePhase] = useState<'idle' | 'enter' | 'exit'>('idle');
+
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === 'dark' || stored === 'light' || stored === 'system' ? stored : 'light';
+  });
+  const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemTheme);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  const [splashVisible, setSplashVisible] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') === '1') return false;
+    if (window.location.pathname !== '/') return false;
+    return window.sessionStorage.getItem('tc_splash_seen') !== '1';
+  });
+
+  // Portfolio state seeded with authentic verified data
+  const [profile, setProfile] = useState<ProfileData>(INITIAL_PROFILE);
+  const [projects, setProjects] = useState<ProjectItem[]>(INITIAL_PROJECTS);
+  const [roadmapNodes, setRoadmapNodes] = useState<RoadmapNode[]>(INITIAL_ROADMAP_NODES);
+  const [roadmapMeta, setRoadmapMeta] = useState<RoadmapMeta>(INITIAL_ROADMAP_META);
+  const [updates, setUpdates] = useState<UpdateEntry[]>(INITIAL_UPDATES);
+  const [socials, setSocials] = useState<SocialLink[]>(INITIAL_SOCIALS);
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+
+  // Auth
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [toast, setToast] = useState<{ message: string; tone: 'info' | 'error' } | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const isAdmin = Boolean(
+    user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase(),
+  );
+
+  const showToast = useCallback((message: string, tone: 'info' | 'error' = 'info') => {
+    setToast({ message, tone });
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const resolvedTheme: 'light' | 'dark' = theme === 'system' ? systemTheme : theme;
+
+  // Apply theme class to <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (resolvedTheme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#0F0F0F' : '#F7F5F0');
+    }
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  const setTheme = useCallback((mode: ThemeMode) => {
+    setThemeState(mode);
+    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+  }, []);
+
+  const dismissSplash = useCallback(() => {
+    setSplashVisible(false);
+    try {
+      window.sessionStorage.setItem('tc_splash_seen', '1');
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
+  // Global Cmd/Ctrl+K shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+      if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Browser back/forward
+  useEffect(() => {
+    const onPop = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Red wipe SPA navigation
+  const navigate = useCallback(
+    (to: string) => {
+      const target = to.startsWith('/') ? to : `/${to}`;
+      if (target === currentPath) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      if (prefersReduced) {
+        window.history.pushState({}, '', target);
+        setCurrentPath(target);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+
+      setWipePhase('enter');
+      window.setTimeout(() => {
+        window.history.pushState({}, '', target);
+        setCurrentPath(target);
+        window.scrollTo({ top: 0 });
+        setWipePhase('exit');
+        window.setTimeout(() => setWipePhase('idle'), 440);
+      }, 280);
+    },
+    [currentPath],
+  );
+
+  // Firebase Auth listener + startup connection check
+  useEffect(() => {
+    testConnection().catch(() => {});
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  // Persist local lightweight cache for instant paint & offline grace
+  const persistLocalCache = useCallback(
+    (next: {
+      profile?: ProfileData;
+      projects?: ProjectItem[];
+      roadmapNodes?: RoadmapNode[];
+      roadmapMeta?: RoadmapMeta;
+      updates?: UpdateEntry[];
+      socials?: SocialLink[];
+    }) => {
+      try {
+        const existing = JSON.parse(window.localStorage.getItem(LOCAL_CACHE_KEY) || '{}');
+        window.localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({ ...existing, ...next }));
+      } catch {
+        // ignore
+      }
+    },
+    [],
+  );
+
+  // Hydrate public collections from Firestore once on mount (fallback to seed seamlessly)
+  useEffect(() => {
+    let active = true;
+    const hydrate = async () => {
+      setLoadingData(true);
+      try {
+        const [siteSnap, projSnap, nodeSnap, updSnap, socSnap] = await Promise.all([
+          getDocs(query(collection(db, 'siteContent'), limit(10))),
+          getDocs(query(collection(db, 'projects'), limit(30))),
+          getDocs(query(collection(db, 'roadmapNodes'), limit(40))),
+          getDocs(query(collection(db, 'updates'), limit(60))),
+          getDocs(query(collection(db, 'socials'), limit(15))),
+        ]);
+
+        if (!active) return;
+
+        siteSnap.forEach((d) => {
+          if (d.id === 'profile') setProfile(d.data() as ProfileData);
+          if (d.id === 'roadmapMeta') setRoadmapMeta(d.data() as RoadmapMeta);
+        });
+
+        if (!projSnap.empty) {
+          const loaded = projSnap.docs.map((d) => d.data() as ProjectItem).sort((a, b) => a.order - b.order);
+          setProjects(loaded);
+        }
+        if (!nodeSnap.empty) {
+          const loaded = nodeSnap.docs.map((d) => d.data() as RoadmapNode).sort((a, b) => a.order - b.order);
+          setRoadmapNodes(loaded);
+        }
+        if (!updSnap.empty) {
+          const loaded = updSnap.docs
+            .map((d) => d.data() as UpdateEntry)
+            .sort((a, b) => (a.date < b.date ? 1 : -1));
+          setUpdates(loaded);
+        }
+        if (!socSnap.empty) {
+          setSocials(socSnap.docs.map((d) => d.data() as SocialLink));
+        }
+      } catch {
+        // First visit before cloud seed or offline: keep verified local seed data gracefully
+      } finally {
+        if (active) setLoadingData(false);
+      }
+    };
+    hydrate();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signInAsAdmin = useCallback(async () => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (cred.user.email?.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        await signOut(auth);
+        showToast('Access restricted to portfolio owner account.', 'error');
+        return;
+      }
+      showToast('Signed in to Admin CMS.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-in cancelled.';
+      showToast(msg, 'error');
+    }
+  }, [showToast]);
+
+  const signOutAdmin = useCallback(async () => {
+    await signOut(auth);
+    setMessages([]);
+    showToast('Signed out.');
+  }, [showToast]);
+
+  const loadMessages = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const snap = await getDocs(query(collection(db, 'messages'), limit(100)));
+      const loaded = snap.docs
+        .map((d) => ({ ...(d.data() as ContactMessage), id: d.id }))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      setMessages(loaded);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'messages');
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (authReady && isAdmin) {
+      loadMessages().catch(() => {});
+    }
+  }, [authReady, isAdmin, loadMessages]);
+
+  const submitContactMessage = useCallback(
+    async (payload: {
+      name: string;
+      email: string;
+      subject: string;
+      message: string;
+      source?: string;
+    }) => {
+      const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const record: ContactMessage = {
+        id,
+        name: payload.name.trim().slice(0, 120),
+        email: payload.email.trim().slice(0, 160),
+        subject: payload.subject.trim().slice(0, 160),
+        message: payload.message.trim().slice(0, 3000),
+        createdAt: new Date().toISOString(),
+        read: false,
+        source: (payload.source || 'portfolio').slice(0, 40),
+      };
+      try {
+        await setDoc(doc(db, 'messages', id), record);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `messages/${id}`);
+      }
+    },
+    [],
+  );
+
+  const runSave = useCallback(
+    async (fn: () => Promise<void>, successMessage: string) => {
+      setSyncStatus('saving');
+      try {
+        await fn();
+        setSyncStatus('saved');
+        showToast(successMessage);
+        window.setTimeout(() => setSyncStatus('idle'), 1600);
+      } catch (err) {
+        setSyncStatus('error');
+        showToast(err instanceof Error ? 'Save failed — check permissions.' : 'Save failed.', 'error');
+        throw err;
+      }
+    },
+    [showToast],
+  );
+
+  const saveProfile = useCallback(
+    async (next: ProfileData) => {
+      const stamped = { ...next, updatedAt: new Date().toISOString() };
+      setProfile(stamped);
+      persistLocalCache({ profile: stamped });
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'profile'), stamped);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/profile');
+        }
+      }, 'Profile saved.');
+    },
+    [persistLocalCache, runSave],
+  );
+
+  const saveProject = useCallback(
+    async (project: ProjectItem) => {
+      setProjects((prev) => {
+        const exists = prev.some((p) => p.id === project.id);
+        const next = exists ? prev.map((p) => (p.id === project.id ? project : p)) : [...prev, project];
+        return next.sort((a, b) => a.order - b.order);
+      });
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'projects', project.id), project);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `projects/${project.id}`);
+        }
+      }, `Saved project "${project.title}".`);
+    },
+    [runSave],
+  );
+
+  const deleteProject = useCallback(
+    async (projectId: string) => {
+      setProjects((prev) => prev.filter((p) => p.id !== projectId));
+      await runSave(async () => {
+        try {
+          await deleteDoc(doc(db, 'projects', projectId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, `projects/${projectId}`);
+        }
+      }, 'Project removed.');
+    },
+    [runSave],
+  );
+
+  const saveRoadmapNode = useCallback(
+    async (node: RoadmapNode) => {
+      setRoadmapNodes((prev) => {
+        const exists = prev.some((n) => n.id === node.id);
+        const next = exists ? prev.map((n) => (n.id === node.id ? node : n)) : [...prev, node];
+        return next.sort((a, b) => a.order - b.order);
+      });
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'roadmapNodes', node.id), node);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `roadmapNodes/${node.id}`);
+        }
+      }, `Updated "${node.title}".`);
+    },
+    [runSave],
+  );
+
+  const deleteRoadmapNode = useCallback(
+    async (nodeId: string) => {
+      setRoadmapNodes((prev) => prev.filter((n) => n.id !== nodeId));
+      await runSave(async () => {
+        try {
+          await deleteDoc(doc(db, 'roadmapNodes', nodeId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, `roadmapNodes/${nodeId}`);
+        }
+      }, 'Roadmap node deleted.');
+    },
+    [runSave],
+  );
+
+  const saveRoadmapMeta = useCallback(
+    async (meta: RoadmapMeta) => {
+      const stamped = { ...meta, updatedAt: new Date().toISOString() };
+      setRoadmapMeta(stamped);
+      persistLocalCache({ roadmapMeta: stamped });
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'roadmapMeta'), stamped);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/roadmapMeta');
+        }
+      }, 'Roadmap position updated.');
+    },
+    [persistLocalCache, runSave],
+  );
+
+  const saveUpdate = useCallback(
+    async (entry: UpdateEntry) => {
+      setUpdates((prev) => {
+        const exists = prev.some((u) => u.id === entry.id);
+        const next = exists ? prev.map((u) => (u.id === entry.id ? entry : u)) : [entry, ...prev];
+        return next.sort((a, b) => (a.date < b.date ? 1 : -1));
+      });
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'updates', entry.id), entry);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `updates/${entry.id}`);
+        }
+      }, `Published "${entry.title}".`);
+    },
+    [runSave],
+  );
+
+  const deleteUpdate = useCallback(
+    async (updateId: string) => {
+      setUpdates((prev) => prev.filter((u) => u.id !== updateId));
+      await runSave(async () => {
+        try {
+          await deleteDoc(doc(db, 'updates', updateId));
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, `updates/${updateId}`);
+        }
+      }, 'Update deleted.');
+    },
+    [runSave],
+  );
+
+  const saveSocial = useCallback(
+    async (social: SocialLink) => {
+      setSocials((prev) => prev.map((s) => (s.id === social.id ? social : s)));
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'socials', social.id), social);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, `socials/${social.id}`);
+        }
+      }, `Saved ${social.label}.`);
+    },
+    [runSave],
+  );
+
+  const toggleMessageRead = useCallback(
+    async (id: string, read: boolean) => {
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, read } : m)));
+      try {
+        await updateDoc(doc(db, 'messages', id), { read });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `messages/${id}`);
+      }
+    },
+    [],
+  );
+
+  const deleteMessage = useCallback(
+    async (id: string) => {
+      setMessages((prev) => prev.filter((m) => m.id !== id));
+      try {
+        await deleteDoc(doc(db, 'messages', id));
+        showToast('Message deleted.');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `messages/${id}`);
+      }
+    },
+    [showToast],
+  );
+
+  // Explicit admin-triggered one-time cloud seed
+  const seedInitialDataToCloud = useCallback(async () => {
+    if (!isAdmin) return;
+    await runSave(async () => {
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'siteContent', 'profile'), {
+          ...profile,
+          updatedAt: new Date().toISOString(),
+        });
+        batch.set(doc(db, 'siteContent', 'roadmapMeta'), {
+          ...roadmapMeta,
+          updatedAt: new Date().toISOString(),
+        });
+        projects.slice(0, 10).forEach((p) => batch.set(doc(db, 'projects', p.id), p));
+        roadmapNodes.slice(0, 12).forEach((n) => batch.set(doc(db, 'roadmapNodes', n.id), n));
+        updates.slice(0, 10).forEach((u) => batch.set(doc(db, 'updates', u.id), u));
+        socials.slice(0, 8).forEach((s) => batch.set(doc(db, 'socials', s.id), s));
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'batch_seed');
+      }
+    }, 'Synced current portfolio data to Firestore.');
+  }, [isAdmin, profile, projects, roadmapMeta, roadmapNodes, runSave, socials, updates]);
+
+  const exportBackupJson = useCallback(() => {
+    return JSON.stringify(
+      {
+        exportedAt: new Date().toISOString(),
+        profile,
+        projects,
+        roadmapNodes,
+        roadmapMeta,
+        updates,
+        socials,
+        education: INITIAL_EDUCATION,
+        experience: INITIAL_EXPERIENCE,
+        skills: INITIAL_SKILLS,
+        certifications: INITIAL_CERTIFICATIONS,
+      },
+      null,
+      2,
+    );
+  }, [profile, projects, roadmapMeta, roadmapNodes, socials, updates]);
+
+  const value = useMemo<PortfolioContextValue>(
+    () => ({
+      currentPath,
+      navigate,
+      wipePhase,
+      theme,
+      resolvedTheme,
+      setTheme,
+      cmdOpen,
+      setCmdOpen,
+      splashVisible,
+      dismissSplash,
+      profile,
+      projects,
+      roadmapNodes,
+      roadmapMeta,
+      updates,
+      socials,
+      education: INITIAL_EDUCATION,
+      experience: INITIAL_EXPERIENCE,
+      skills: INITIAL_SKILLS,
+      certifications: INITIAL_CERTIFICATIONS,
+      messages,
+      loadingData,
+      syncStatus,
+      authReady,
+      user,
+      isAdmin,
+      signInAsAdmin,
+      signOutAdmin,
+      submitContactMessage,
+      saveProfile,
+      saveProject,
+      deleteProject,
+      saveRoadmapNode,
+      deleteRoadmapNode,
+      saveRoadmapMeta,
+      saveUpdate,
+      deleteUpdate,
+      saveSocial,
+      toggleMessageRead,
+      deleteMessage,
+      seedInitialDataToCloud,
+      loadMessages,
+      exportBackupJson,
+      toast,
+      showToast,
+    }),
+    [
+      currentPath,
+      navigate,
+      wipePhase,
+      theme,
+      resolvedTheme,
+      setTheme,
+      cmdOpen,
+      splashVisible,
+      dismissSplash,
+      profile,
+      projects,
+      roadmapNodes,
+      roadmapMeta,
+      updates,
+      socials,
+      messages,
+      loadingData,
+      syncStatus,
+      authReady,
+      user,
+      isAdmin,
+      signInAsAdmin,
+      signOutAdmin,
+      submitContactMessage,
+      saveProfile,
+      saveProject,
+      deleteProject,
+      saveRoadmapNode,
+      deleteRoadmapNode,
+      saveRoadmapMeta,
+      saveUpdate,
+      deleteUpdate,
+      saveSocial,
+      toggleMessageRead,
+      deleteMessage,
+      seedInitialDataToCloud,
+      loadMessages,
+      exportBackupJson,
+      toast,
+      showToast,
+    ],
+  );
+
+  return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>;
+}
+
+export function usePortfolio(): PortfolioContextValue {
+  const ctx = useContext(PortfolioContext);
+  if (!ctx) throw new Error('usePortfolio must be used inside PortfolioProvider');
+  return ctx;
+}

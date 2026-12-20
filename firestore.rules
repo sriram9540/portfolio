@@ -1,0 +1,142 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (
+          request.auth.token.email == 'cheedellatulasiram@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'summary', 'year', 'status', 'pinned', 'order']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.slug is string && data.slug.size() > 0 && data.slug.size() <= 100 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.summary is string && data.summary.size() <= 600 &&
+        data.year is string && data.year.size() <= 16 &&
+        data.status is string && data.status.size() <= 40 &&
+        data.pinned is bool &&
+        data.order is number;
+    }
+
+    function isValidRoadmapNode(data) {
+      return data.keys().hasAll(['id', 'title', 'phase', 'status', 'progress', 'order', 'x', 'y']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.phase is string && data.phase.size() <= 40 &&
+        data.status in ['done', 'in_progress', 'upcoming', 'paused'] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        data.order is number &&
+        data.x is number && data.x >= 0 && data.x <= 1000 &&
+        data.y is number && data.y >= 0 && data.y <= 420;
+    }
+
+    function isValidUpdate(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'category', 'date', 'year', 'excerpt', 'body', 'featured']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.slug is string && data.slug.size() > 0 && data.slug.size() <= 120 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.category in ['Achievement', 'Update', 'Project', 'Certificate', 'Publication', 'Talk', 'Learning'] &&
+        data.date is string && data.date.size() <= 16 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.year is string && data.year.size() <= 8 &&
+        data.excerpt is string && data.excerpt.size() <= 320 &&
+        data.body is string && data.body.size() <= 8000 &&
+        data.featured is bool;
+    }
+
+    function isValidMessageCreate(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'read']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'subject', 'message', 'createdAt', 'read', 'source']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        data.read == false;
+    }
+
+    function isValidMessageAdminUpdate(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt', 'read']) &&
+        data.read is bool &&
+        incoming().diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+
+    // Owner admin lookup doc
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    // Public site configuration (profile, roadmapMeta) — admin write only
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(docId) && incoming().keys().size() <= 40;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // Public projects — admin write only
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(projectId) && isValidProject(incoming());
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Public roadmap nodes — admin write only
+    match /roadmapNodes/{nodeId} {
+      allow get: if isValidId(nodeId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(nodeId) && isValidRoadmapNode(incoming());
+      allow delete: if isAdmin() && isValidId(nodeId);
+    }
+
+    // Public updates / achievements journal — admin write only
+    match /updates/{updateId} {
+      allow get: if isValidId(updateId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(updateId) && isValidUpdate(incoming());
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    // Public social cards — admin write only
+    match /socials/{socialId} {
+      allow get: if isValidId(socialId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(socialId) && incoming().keys().size() <= 20;
+      allow delete: if isAdmin() && isValidId(socialId);
+    }
+
+    // Private contact messages (PII isolated: public can ONLY create validated unread entries)
+    match /messages/{messageId} {
+      allow create: if isValidId(messageId) && isValidMessageCreate(incoming());
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow update: if isAdmin() && isValidId(messageId) && isValidMessageAdminUpdate(incoming());
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+  }
+}
