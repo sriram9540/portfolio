@@ -119,6 +119,23 @@
   transform: translateY(-2px);
 }
 
+@keyframes heroPortraitEntrance {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    scale: 0.96;
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
+}
+
+.hero-portrait-entrance {
+  animation: heroPortraitEntrance 900ms var(--ease-master) both;
+}
+
 /* Typewriter red caret */
 @keyframes caretBlink {
   0%, 49% { opacity: 1; }

@@ -1,4 +1,13 @@
-import { ContributionDay, NodeStatus, RoadmapNode, UpdateCategory, UpdateEntry } from '../types';
+import {
+  ContributionDay,
+  NodeStatus,
+  PortfolioViewRecord,
+  ResumeDownloadPurpose,
+  ResumeDownloadRecord,
+  RoadmapNode,
+  UpdateCategory,
+  UpdateEntry,
+} from '../types';
 
 export interface RouteMatch {
   page:
@@ -254,4 +263,64 @@ export function formatDisplayDate(iso: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const [y, m, d] = iso.split('-').map(Number);
   return `${MONTH_NAMES[Math.max(0, Math.min(11, m - 1))].slice(0, 3)} ${d}, ${y}`;
+}
+
+export const RESUME_PURPOSES: ResumeDownloadPurpose[] = [
+  'Hiring / Recruiting',
+  'Internship Opportunity',
+  'Project Collaboration',
+  'Academic / Reference',
+  'Other',
+];
+
+export function validateResumeDownloadForm(input: {
+  email: string;
+  name?: string;
+  purpose: string;
+  note?: string;
+}): ValidationResult {
+  const errors: Record<string, string> = {};
+  const email = input.email.trim();
+  const name = (input.name || '').trim();
+  const note = (input.note || '').trim();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length < 5 || email.length > 160) {
+    errors.email = 'Please enter a valid email address.';
+  }
+  if (name.length > 120) {
+    errors.name = 'Name must be under 120 characters.';
+  }
+  if (!RESUME_PURPOSES.includes(input.purpose as ResumeDownloadPurpose)) {
+    errors.purpose = 'Please select a purpose for downloading.';
+  }
+  if (note.length > 500) {
+    errors.note = 'Note must be under 500 characters.';
+  }
+  return { valid: Object.keys(errors).length === 0, errors };
+}
+
+export function detectDeviceType(width: number): 'Desktop' | 'Mobile' | 'Tablet' {
+  if (width < 640) return 'Mobile';
+  if (width < 1024) return 'Tablet';
+  return 'Desktop';
+}
+
+export function buildResumeDownloadExcelRows(records: ResumeDownloadRecord[]) {
+  return records.map((r) => ({
+    Date: r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '',
+    Email: r.email,
+    'Name / Org': r.name || '—',
+    Purpose: r.purpose,
+    Note: r.note || '—',
+    'Source Page': r.sourcePage || '/',
+  }));
+}
+
+export function buildPortfolioViewExcelRows(records: PortfolioViewRecord[]) {
+  return records.map((v) => ({
+    Date: v.createdAt ? new Date(v.createdAt).toLocaleString('en-IN') : '',
+    'Page Path': v.path,
+    Device: v.device,
+    Referrer: v.referrer || 'Direct',
+  }));
 }

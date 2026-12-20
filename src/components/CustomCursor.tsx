@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 export function CustomCursor() {
   const dotRef = useRef<HTMLDivElement | null>(null);
+  const ringRef = useRef<HTMLDivElement | null>(null);
+  const auraRef = useRef<HTMLDivElement | null>(null);
   const hoveredRef = useRef(false);
   const visibleRef = useRef(false);
+  const downRef = useRef(false);
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
@@ -14,10 +17,12 @@ export function CustomCursor() {
     setEnabled(true);
     document.body.classList.add('has-custom-cursor');
 
-    let targetX = -100;
-    let targetY = -100;
-    let currX = -100;
-    let currY = -100;
+    let targetX = -300;
+    let targetY = -300;
+    let ringX = -300;
+    let ringY = -300;
+    let auraX = -300;
+    let auraY = -300;
     let rafId = 0;
 
     const onMove = (e: MouseEvent) => {
@@ -26,8 +31,18 @@ export function CustomCursor() {
       visibleRef.current = true;
       const el = e.target as HTMLElement | null;
       hoveredRef.current = Boolean(
-        el?.closest('a, button, input, textarea, select, [role="button"], [data-cursor="expand"]'),
+        el?.closest(
+          'a, button, input, textarea, select, [role="button"], [data-cursor="expand"], .hero-letter',
+        ),
       );
+    };
+
+    const onDown = () => {
+      downRef.current = true;
+    };
+
+    const onUp = () => {
+      downRef.current = false;
     };
 
     const onLeave = () => {
@@ -35,29 +50,63 @@ export function CustomCursor() {
     };
 
     const tick = () => {
-      currX += (targetX - currX) * 0.22;
-      currY += (targetY - currY) * 0.22;
-      const node = dotRef.current;
-      if (node) {
-        const isHov = hoveredRef.current;
-        const size = isHov ? 32 : 10;
-        node.style.width = `${size}px`;
-        node.style.height = `${size}px`;
-        node.style.opacity = visibleRef.current ? '1' : '0';
-        node.style.backgroundColor = isHov ? 'rgba(240, 53, 42, 0.14)' : '#F0352A';
-        node.style.border = isHov ? '1.5px solid #F0352A' : 'none';
-        node.style.transform = `translate3d(${currX - size / 2}px, ${currY - size / 2}px, 0)`;
+      // Snappy outer ring & wide ambient aura
+      ringX += (targetX - ringX) * 0.46;
+      ringY += (targetY - ringY) * 0.46;
+      auraX += (targetX - auraX) * 0.3;
+      auraY += (targetY - auraY) * 0.3;
+
+      const vis = visibleRef.current;
+      const isHov = hoveredRef.current;
+      const isDown = downRef.current;
+
+      // Instant center dot (zero lag)
+      const dot = dotRef.current;
+      if (dot) {
+        const dotSize = isDown ? 8 : isHov ? 12 : 10;
+        dot.style.width = `${dotSize}px`;
+        dot.style.height = `${dotSize}px`;
+        dot.style.opacity = vis ? '1' : '0';
+        dot.style.transform = `translate3d(${targetX - dotSize / 2}px, ${targetY - dotSize / 2}px, 0)`;
       }
+
+      // Large responsive ring (44px idle -> 92px interactive)
+      const ring = ringRef.current;
+      if (ring) {
+        const ringSize = isDown ? 56 : isHov ? 92 : 44;
+        ring.style.width = `${ringSize}px`;
+        ring.style.height = `${ringSize}px`;
+        ring.style.opacity = vis ? '1' : '0';
+        ring.style.backgroundColor = isHov ? 'rgba(240, 53, 42, 0.14)' : 'rgba(240, 53, 42, 0.04)';
+        ring.style.borderWidth = isHov ? '1.5px' : '1px';
+        ring.style.borderColor = isHov ? 'rgba(240, 53, 42, 0.85)' : 'rgba(240, 53, 42, 0.45)';
+        ring.style.transform = `translate3d(${ringX - ringSize / 2}px, ${ringY - ringSize / 2}px, 0)`;
+      }
+
+      // Wide ambient red spotlight radius (280px idle -> 340px interactive)
+      const aura = auraRef.current;
+      if (aura) {
+        const auraSize = isHov ? 340 : 280;
+        aura.style.width = `${auraSize}px`;
+        aura.style.height = `${auraSize}px`;
+        aura.style.opacity = vis ? '1' : '0';
+        aura.style.transform = `translate3d(${auraX - auraSize / 2}px, ${auraY - auraSize / 2}px, 0)`;
+      }
+
       rafId = window.requestAnimationFrame(tick);
     };
 
     window.addEventListener('mousemove', onMove, { passive: true });
+    window.addEventListener('mousedown', onDown, { passive: true });
+    window.addEventListener('mouseup', onUp, { passive: true });
     document.addEventListener('mouseleave', onLeave);
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
       document.body.classList.remove('has-custom-cursor');
       window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('mouseup', onUp);
       document.removeEventListener('mouseleave', onLeave);
       window.cancelAnimationFrame(rafId);
     };
@@ -66,11 +115,37 @@ export function CustomCursor() {
   if (!enabled) return null;
 
   return (
-    <div
-      ref={dotRef}
-      aria-hidden="true"
-      className="fixed top-0 left-0 z-[120] pointer-events-none rounded-full transition-[width,height,background-color,opacity,border-color] duration-150 ease-out"
-      style={{ width: 10, height: 10, opacity: 0 }}
-    />
+    <>
+      <div
+        ref={auraRef}
+        aria-hidden="true"
+        className="fixed top-0 left-0 z-[118] pointer-events-none rounded-full transition-[width,height,opacity] duration-200 ease-out"
+        style={{
+          width: 280,
+          height: 280,
+          opacity: 0,
+          background:
+            'radial-gradient(circle, rgba(240, 53, 42, 0.14) 0%, rgba(240, 53, 42, 0.05) 45%, rgba(240, 53, 42, 0) 72%)',
+        }}
+      />
+      <div
+        ref={ringRef}
+        aria-hidden="true"
+        className="fixed top-0 left-0 z-[119] pointer-events-none rounded-full border transition-[width,height,background-color,opacity,border-color] duration-150 ease-out"
+        style={{
+          width: 44,
+          height: 44,
+          opacity: 0,
+          borderStyle: 'solid',
+          borderColor: 'rgba(240, 53, 42, 0.45)',
+        }}
+      />
+      <div
+        ref={dotRef}
+        aria-hidden="true"
+        className="fixed top-0 left-0 z-[120] pointer-events-none rounded-full bg-[#F0352A] transition-[width,height,opacity] duration-100 ease-out"
+        style={{ width: 10, height: 10, opacity: 0 }}
+      />
+    </>
   );
 }

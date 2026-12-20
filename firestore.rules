@@ -84,6 +84,29 @@ service cloud.firestore {
         incoming().diff(resource.data).affectedKeys().hasOnly(['read']);
     }
 
+    function isValidResumeDownloadCreate(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'createdAt']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.name is string && data.name.size() <= 120 &&
+        data.purpose in ['Hiring / Recruiting', 'Internship Opportunity', 'Project Collaboration', 'Academic / Reference', 'Other'] &&
+        data.note is string && data.note.size() <= 500 &&
+        data.sourcePage is string && data.sourcePage.size() <= 120 &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidPortfolioViewCreate(data) {
+      return data.keys().hasAll(['id', 'path', 'referrer', 'device', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'path', 'referrer', 'device', 'createdAt']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.path is string && data.path.size() <= 160 &&
+        data.referrer is string && data.referrer.size() <= 240 &&
+        data.device in ['Desktop', 'Mobile', 'Tablet'] &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
     // Owner admin lookup doc
     match /admins/{uid} {
       allow get: if isSignedIn() && request.auth.uid == uid;
@@ -137,6 +160,24 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow update: if isAdmin() && isValidId(messageId) && isValidMessageAdminUpdate(incoming());
       allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // Resume download gate logs (PII isolated: public can create validated record, admin-only read/delete)
+    match /resumeDownloads/{downloadId} {
+      allow create: if isValidId(downloadId) && isValidResumeDownloadCreate(incoming());
+      allow get: if isAdmin() && isValidId(downloadId);
+      allow list: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(downloadId);
+    }
+
+    // Anonymous session-level portfolio viewer logs (public create, admin-only read/delete)
+    match /portfolioViews/{viewId} {
+      allow create: if isValidId(viewId) && isValidPortfolioViewCreate(incoming());
+      allow get: if isAdmin() && isValidId(viewId);
+      allow list: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(viewId);
     }
   }
 }

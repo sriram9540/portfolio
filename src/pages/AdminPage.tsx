@@ -3,19 +3,36 @@ import {
   CheckCircle2,
   CloudUpload,
   Download,
+  Eye,
+  FileSpreadsheet,
   Inbox,
   LogOut,
   Plus,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { SeoHead } from '../components/SeoHead';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ADMIN_EMAIL } from '../data/seed';
 import { ProjectItem, UpdateCategory, UpdateEntry } from '../types';
-import { formatDisplayDate, slugify, validateUpdateDraft } from '../utils/portfolioLogic';
+import {
+  buildPortfolioViewExcelRows,
+  buildResumeDownloadExcelRows,
+  formatDisplayDate,
+  slugify,
+  validateUpdateDraft,
+} from '../utils/portfolioLogic';
 
-type AdminTab = 'quick' | 'profile' | 'projects' | 'updates' | 'socials' | 'inbox';
+type AdminTab =
+  | 'quick'
+  | 'profile'
+  | 'projects'
+  | 'updates'
+  | 'socials'
+  | 'inbox'
+  | 'downloads'
+  | 'viewers';
 
 export function AdminPage() {
   const {
@@ -29,6 +46,8 @@ export function AdminPage() {
     updates,
     socials,
     messages,
+    resumeDownloads,
+    portfolioViews,
     saveProfile,
     saveProject,
     deleteProject,
@@ -37,8 +56,12 @@ export function AdminPage() {
     saveSocial,
     toggleMessageRead,
     deleteMessage,
+    deleteResumeDownload,
+    deletePortfolioView,
     seedInitialDataToCloud,
     loadMessages,
+    loadResumeDownloads,
+    loadPortfolioViews,
     exportBackupJson,
     navigate,
     showToast,
@@ -136,6 +159,90 @@ export function AdminPage() {
     showToast('Backup JSON downloaded.');
   };
 
+  const handleExportExcel = () => {
+    const wb = XLSX.utils.book_new();
+
+    const dlRows = buildResumeDownloadExcelRows(resumeDownloads);
+    const dlSheet = XLSX.utils.json_to_sheet(
+      dlRows.length > 0
+        ? dlRows
+        : [
+            {
+              Date: '',
+              Email: '',
+              'Name / Org': '',
+              Purpose: '',
+              Note: '',
+              'Source Page': '',
+            },
+          ],
+    );
+    dlSheet['!cols'] = [
+      { wch: 22 },
+      { wch: 30 },
+      { wch: 22 },
+      { wch: 24 },
+      { wch: 36 },
+      { wch: 16 },
+    ];
+    XLSX.utils.book_append_sheet(wb, dlSheet, 'Resume Downloads');
+
+    const viewRows = buildPortfolioViewExcelRows(portfolioViews);
+    const viewSheet = XLSX.utils.json_to_sheet(
+      viewRows.length > 0
+        ? viewRows
+        : [
+            {
+              Date: '',
+              'Page Path': '',
+              Device: '',
+              Referrer: '',
+            },
+          ],
+    );
+    viewSheet['!cols'] = [{ wch: 22 }, { wch: 24 }, { wch: 12 }, { wch: 36 }];
+    XLSX.utils.book_append_sheet(wb, viewSheet, 'Portfolio Viewers');
+
+    const msgRows = messages.map((m) => ({
+      Date: m.createdAt ? new Date(m.createdAt).toLocaleString('en-IN') : '',
+      Name: m.name,
+      Email: m.email,
+      Subject: m.subject,
+      Message: m.message,
+      Status: m.read ? 'Read' : 'Unread',
+      Source: m.source || 'portfolio',
+    }));
+    const msgSheet = XLSX.utils.json_to_sheet(
+      msgRows.length > 0
+        ? msgRows
+        : [
+            {
+              Date: '',
+              Name: '',
+              Email: '',
+              Subject: '',
+              Message: '',
+              Status: '',
+              Source: '',
+            },
+          ],
+    );
+    msgSheet['!cols'] = [
+      { wch: 22 },
+      { wch: 20 },
+      { wch: 28 },
+      { wch: 26 },
+      { wch: 44 },
+      { wch: 10 },
+      { wch: 14 },
+    ];
+    XLSX.utils.book_append_sheet(wb, msgSheet, 'Contact Messages');
+
+    const filename = `tulasiram-portfolio-analytics-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    showToast('Excel workbook (.xlsx) downloaded.');
+  };
+
   if (!authReady) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -212,6 +319,13 @@ export function AdminPage() {
             </button>
             <button
               type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#F0352A] text-[#F0352A] micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+            >
+              <FileSpreadsheet size={13} /> Export Excel (.xlsx)
+            </button>
+            <button
+              type="button"
               onClick={handleExportJson}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--hairline)] micro-label hover:border-[#F0352A]"
             >
@@ -244,6 +358,8 @@ export function AdminPage() {
               { id: 'updates', label: `Updates (${updates.length})` },
               { id: 'socials', label: 'Socials' },
               { id: 'inbox', label: `Inbox (${unreadCount})` },
+              { id: 'downloads', label: `Downloads (${resumeDownloads.length})` },
+              { id: 'viewers', label: `Viewers (${portfolioViews.length})` },
             ] as { id: AdminTab; label: string }[]
           ).map((t) => (
             <button
@@ -252,6 +368,8 @@ export function AdminPage() {
               onClick={() => {
                 setTab(t.id);
                 if (t.id === 'inbox') loadMessages().catch(() => {});
+                if (t.id === 'downloads') loadResumeDownloads().catch(() => {});
+                if (t.id === 'viewers') loadPortfolioViews().catch(() => {});
               }}
               className={`px-4 py-2 rounded-full micro-label border transition-colors ${
                 tab === t.id
@@ -520,6 +638,22 @@ export function AdminPage() {
             )}
           </div>
         )}
+
+        {tab === 'downloads' && (
+          <ResumeDownloadsAdminTab
+            records={resumeDownloads}
+            onDelete={deleteResumeDownload}
+            onExportExcel={handleExportExcel}
+          />
+        )}
+
+        {tab === 'viewers' && (
+          <PortfolioViewersAdminTab
+            records={portfolioViews}
+            onDelete={deletePortfolioView}
+            onExportExcel={handleExportExcel}
+          />
+        )}
       </div>
     </div>
   );
@@ -555,6 +689,219 @@ function SocialEditorCard({
       >
         Save {social.label}
       </button>
+    </div>
+  );
+}
+
+function ResumeDownloadsAdminTab({
+  records,
+  onDelete,
+  onExportExcel,
+}: {
+  records: ReturnType<typeof usePortfolio>['resumeDownloads'];
+  onDelete: ReturnType<typeof usePortfolio>['deleteResumeDownload'];
+  onExportExcel: () => void;
+}) {
+  const uniqueEmails = new Set(records.map((r) => r.email.toLowerCase())).size;
+  const purposeCounts = new Map<string, number>();
+  records.forEach((r) => purposeCounts.set(r.purpose, (purposeCounts.get(r.purpose) || 0) + 1));
+  const topPurpose =
+    Array.from(purposeCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Total Downloads</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{records.length}</p>
+          </div>
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Unique Emails</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{uniqueEmails}</p>
+          </div>
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Top Purpose</p>
+            <p className="font-mono-code text-xs font-semibold text-[#F0352A] mt-2 truncate">
+              {topPurpose}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onExportExcel}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[#F0352A] micro-label transition-colors shrink-0"
+        >
+          <FileSpreadsheet size={14} /> Export Excel (.xlsx)
+        </button>
+      </div>
+
+      {records.length === 0 ? (
+        <div className="paper-card rounded-2xl p-10 text-center space-y-2">
+          <Download size={24} className="mx-auto text-[var(--muted)]" />
+          <p className="text-sm text-[var(--muted)]">
+            No resume downloads recorded yet. Entries will appear here as visitors unlock your CV.
+          </p>
+        </div>
+      ) : (
+        <div className="paper-card rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[720px]">
+              <thead>
+                <tr className="border-b border-[var(--hairline)] bg-[var(--bg)]/60">
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Date</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Email</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Name / Org</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Purpose</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Note</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Page</th>
+                  <th className="py-3 px-4 text-right micro-label text-[var(--muted)]">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="border-b border-[var(--hairline)] last:border-b-0 hover:bg-[var(--bg)]/40"
+                  >
+                    <td className="py-3 px-4 font-mono-code text-xs text-[var(--muted)] whitespace-nowrap">
+                      {r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '—'}
+                    </td>
+                    <td className="py-3 px-4 text-sm font-medium text-[var(--ink)]">{r.email}</td>
+                    <td className="py-3 px-4 text-xs text-[var(--muted)]">{r.name || '—'}</td>
+                    <td className="py-3 px-4">
+                      <span className="inline-block px-2.5 py-1 rounded-full bg-[#F0352A]/10 text-[#F0352A] font-mono-code text-[10px] uppercase tracking-[0.06em] whitespace-nowrap">
+                        {r.purpose}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--ink)]/80 max-w-[240px]">
+                      {r.note || '—'}
+                    </td>
+                    <td className="py-3 px-4 font-mono-code text-xs text-[var(--muted)]">
+                      {r.sourcePage || '/'}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onDelete(r.id)}
+                        className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                        aria-label={`Delete download record for ${r.email}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PortfolioViewersAdminTab({
+  records,
+  onDelete,
+  onExportExcel,
+}: {
+  records: ReturnType<typeof usePortfolio>['portfolioViews'];
+  onDelete: ReturnType<typeof usePortfolio>['deletePortfolioView'];
+  onExportExcel: () => void;
+}) {
+  const desktopCount = records.filter((v) => v.device === 'Desktop').length;
+  const mobileTabletCount = records.filter((v) => v.device !== 'Desktop').length;
+  const uniquePaths = new Set(records.map((v) => v.path)).size;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Total Visits</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{records.length}</p>
+          </div>
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Desktop</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{desktopCount}</p>
+          </div>
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Mobile / Tablet</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{mobileTabletCount}</p>
+          </div>
+          <div className="paper-card rounded-xl p-4">
+            <p className="micro-label text-[var(--muted)]">Unique Pages</p>
+            <p className="font-display text-3xl text-[var(--ink)] mt-1">{uniquePaths}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onExportExcel}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[#F0352A] micro-label transition-colors shrink-0"
+        >
+          <FileSpreadsheet size={14} /> Export Excel (.xlsx)
+        </button>
+      </div>
+
+      {records.length === 0 ? (
+        <div className="paper-card rounded-2xl p-10 text-center space-y-2">
+          <Eye size={24} className="mx-auto text-[var(--muted)]" />
+          <p className="text-sm text-[var(--muted)]">
+            No portfolio visits logged yet. Anonymous session visits are recorded once per browser
+            session (owner visits are skipped).
+          </p>
+        </div>
+      ) : (
+        <div className="paper-card rounded-2xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr className="border-b border-[var(--hairline)] bg-[var(--bg)]/60">
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Date</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Page Path</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Device</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Referrer</th>
+                  <th className="py-3 px-4 text-right micro-label text-[var(--muted)]">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((v) => (
+                  <tr
+                    key={v.id}
+                    className="border-b border-[var(--hairline)] last:border-b-0 hover:bg-[var(--bg)]/40"
+                  >
+                    <td className="py-3 px-4 font-mono-code text-xs text-[var(--muted)] whitespace-nowrap">
+                      {v.createdAt ? new Date(v.createdAt).toLocaleString('en-IN') : '—'}
+                    </td>
+                    <td className="py-3 px-4 font-mono-code text-xs font-semibold text-[var(--ink)]">
+                      {v.path}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full border border-[var(--hairline)] font-mono-code text-[10px] uppercase text-[var(--muted)]">
+                        {v.device}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--muted)] truncate max-w-[260px]">
+                      {v.referrer || 'Direct'}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onDelete(v.id)}
+                        className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                        aria-label="Delete viewer entry"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

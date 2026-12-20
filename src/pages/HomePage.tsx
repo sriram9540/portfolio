@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Compass, Pause, Play } from 'lucide-react';
 import { AchievementDeck } from '../components/AchievementDeck';
 import { ResumeDownloadPack } from '../components/ResumeDownloadPack';
@@ -75,6 +75,93 @@ export function HomePage() {
   const currentNode =
     roadmapNodes.find((n) => n.id === roadmapMeta.currentNodeId) || roadmapNodes[0];
 
+  // Interactive hero portrait parallax, counter-depth letters & big-radius outline proximity
+  const heroRef = useRef<HTMLElement | null>(null);
+  const portraitMotionRef = useRef<HTMLDivElement | null>(null);
+  const nameLayerRef = useRef<HTMLDivElement | null>(null);
+  const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    let targetX = 0; // normalized -1..1
+    let targetY = 0;
+    let currX = 0;
+    let currY = 0;
+    let mouseClientX = -9999;
+    let mouseClientY = -9999;
+    let inside = false;
+    let rafId = 0;
+
+    const onMove = (e: MouseEvent) => {
+      const rect = hero.getBoundingClientRect();
+      targetX = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      targetY = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
+      mouseClientX = e.clientX;
+      mouseClientY = e.clientY;
+      inside = true;
+    };
+
+    const onLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      inside = false;
+      letterRefs.current.forEach((el) => el?.classList.remove('is-outlined'));
+    };
+
+    const animate = (t: number) => {
+      // Snappy parallax interpolation
+      currX += (targetX - currX) * 0.14;
+      currY += (targetY - currY) * 0.14;
+
+      // Subtle continuous breathing float on the cutout portrait
+      const floatY = Math.sin(t * 0.0014) * 7;
+      const portraitEl = portraitMotionRef.current;
+      if (portraitEl) {
+        const px = currX * 26;
+        const py = currY * 14 + floatY;
+        const rot = currX * 2.4;
+        portraitEl.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg)`;
+      }
+
+      // Opposite depth parallax on giant background name
+      const nameEl = nameLayerRef.current;
+      if (nameEl) {
+        const nx = currX * -14;
+        const ny = currY * -8;
+        nameEl.style.transform = `translate3d(${nx.toFixed(2)}px, ${ny.toFixed(2)}px, 0)`;
+      }
+
+      // Large 165px proximity radius outline effect across letters
+      if (inside) {
+        const radius = 165;
+        for (const el of letterRefs.current) {
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const dist = Math.hypot(mouseClientX - cx, mouseClientY - cy);
+          el.classList.toggle('is-outlined', dist < radius);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    hero.addEventListener('mousemove', onMove, { passive: true });
+    hero.addEventListener('mouseleave', onLeave);
+    rafId = window.requestAnimationFrame(animate);
+
+    return () => {
+      hero.removeEventListener('mousemove', onMove);
+      hero.removeEventListener('mouseleave', onLeave);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
     <>
       <SeoHead
@@ -85,7 +172,10 @@ export function HomePage() {
       />
 
       {/* ================= MASTER HERO ================= */}
-      <section className="relative paper-grain overflow-hidden border-b border-[var(--hairline)]">
+      <section
+        ref={heroRef}
+        className="relative paper-grain overflow-hidden border-b border-[var(--hairline)]"
+      >
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 pt-5 pb-12 lg:pt-8 lg:pb-0 lg:min-h-[calc(100vh-4rem)] flex flex-col justify-between relative">
           {/* Top-left Status Line */}
           <div className="relative z-30 flex items-center justify-between gap-4 mb-6 lg:mb-2">
@@ -109,13 +199,20 @@ export function HomePage() {
           <div className="relative flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-4 items-center">
             {/* Giant Name Layer (BEHIND portrait on desktop) */}
             <div
-              className="lg:col-span-12 pointer-events-none lg:pointer-events-auto lg:absolute lg:inset-x-0 lg:top-[8%] z-10 select-none"
+              ref={nameLayerRef}
+              className="lg:col-span-12 pointer-events-none lg:pointer-events-auto lg:absolute lg:inset-x-0 lg:top-[8%] z-10 select-none will-change-transform"
               aria-label={`${profile.firstName} ${profile.lastName}`}
             >
               {/* First Name: Giant Signal Red */}
               <div className="font-display uppercase tracking-[-0.045em] leading-[0.83] text-[clamp(3rem,10.2vw,9.2rem)] text-left lg:pl-[0.5%]">
                 {profile.firstName.split('').map((ch, idx) => (
-                  <span key={`fn-${idx}`} className="hero-letter hero-letter-red pointer-events-auto">
+                  <span
+                    key={`fn-${idx}`}
+                    ref={(el) => {
+                      letterRefs.current[idx] = el;
+                    }}
+                    className="hero-letter hero-letter-red pointer-events-auto"
+                  >
                     {ch}
                   </span>
                 ))}
@@ -123,7 +220,13 @@ export function HomePage() {
               {/* Surname: Giant Ink, Right-Aligned */}
               <div className="font-display uppercase tracking-[-0.045em] leading-[0.84] text-[clamp(2.8rem,9.9vw,8.9rem)] text-right lg:pr-[0.5%] mt-2 sm:mt-3">
                 {profile.lastName.split('').map((ch, idx) => (
-                  <span key={`ln-${idx}`} className="hero-letter hero-letter-ink pointer-events-auto">
+                  <span
+                    key={`ln-${idx}`}
+                    ref={(el) => {
+                      letterRefs.current[profile.firstName.length + idx] = el;
+                    }}
+                    className="hero-letter hero-letter-ink pointer-events-auto"
+                  >
                     {ch}
                   </span>
                 ))}
@@ -185,12 +288,15 @@ export function HomePage() {
             </div>
 
             {/* Center Cutout Portrait Layer (IN FRONT of giant name) */}
-            <div className="lg:col-span-4 relative z-20 flex justify-center items-end self-end order-2 lg:h-[600px] xl:h-[650px] pointer-events-none">
-              <div className="relative w-[290px] sm:w-[370px] lg:w-[440px] xl:w-[500px] aspect-[3/4] flex items-end justify-center">
+            <div className="lg:col-span-4 relative z-20 flex justify-center items-end self-end order-2 lg:h-[600px] xl:h-[650px] pointer-events-none translate-y-8">
+              <div
+                ref={portraitMotionRef}
+                className="relative w-[290px] sm:w-[370px] lg:w-[440px] xl:w-[500px] aspect-[3/4] flex items-end justify-center will-change-transform hero-portrait-entrance"
+              >
                 <img
                   src={profile.portraitUrl}
                   alt="Tulasiram Cheedella portrait"
-                  className="w-full h-full object-contain object-bottom drop-shadow-[0_18px_34px_rgba(0,0,0,0.16)]"
+                  className="w-full h-full object-contain object-bottom scale-[1.04] drop-shadow-[0_22px_38px_rgba(0,0,0,0.22)]"
                 />
               </div>
             </div>

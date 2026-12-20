@@ -3,15 +3,19 @@ import test from 'node:test';
 import { INITIAL_ROADMAP_NODES, INITIAL_UPDATES } from '../data/seed';
 import {
   buildContributionHeatmap,
+  buildPortfolioViewExcelRows,
+  buildResumeDownloadExcelRows,
   buildRoadmapSvgPath,
   calculateOverallRoadmapProgress,
   clampProgress,
   countRoadmapByStatus,
+  detectDeviceType,
   filterAndGroupUpdates,
   formatDisplayDate,
   matchRoute,
   slugify,
   validateContactForm,
+  validateResumeDownloadForm,
   validateUpdateDraft,
 } from './portfolioLogic';
 
@@ -132,4 +136,58 @@ test('buildContributionHeatmap returns 52 weeks x 7 days deterministically', () 
 test('formatDisplayDate formats YYYY-MM-DD nicely', () => {
   assert.equal(formatDisplayDate('2026-10-17'), 'Oct 17, 2026');
   assert.equal(formatDisplayDate('2025-09-16'), 'Sep 16, 2025');
+});
+
+test('validateResumeDownloadForm enforces valid email and purpose', () => {
+  assert.equal(
+    validateResumeDownloadForm({ email: 'bad', purpose: 'Hiring / Recruiting' }).valid,
+    false,
+  );
+  assert.equal(
+    validateResumeDownloadForm({ email: 'hr@acme.com', purpose: 'Invalid Purpose' }).valid,
+    false,
+  );
+  assert.equal(
+    validateResumeDownloadForm({
+      email: 'hr@acme.com',
+      name: 'Acme Talent',
+      purpose: 'Internship Opportunity',
+      note: 'Summer 2027 AI role',
+    }).valid,
+    true,
+  );
+});
+
+test('detectDeviceType and Excel row builders produce clean tabular output', () => {
+  assert.equal(detectDeviceType(390), 'Mobile');
+  assert.equal(detectDeviceType(768), 'Tablet');
+  assert.equal(detectDeviceType(1440), 'Desktop');
+
+  const dlRows = buildResumeDownloadExcelRows([
+    {
+      id: 'dl_1',
+      email: 'recruiter@co.com',
+      name: 'Recruiter',
+      purpose: 'Hiring / Recruiting',
+      note: 'ML Intern',
+      sourcePage: '/about',
+      createdAt: '2026-12-19T12:00:00.000Z',
+    },
+  ]);
+  assert.equal(dlRows.length, 1);
+  assert.equal(dlRows[0].Email, 'recruiter@co.com');
+  assert.equal(dlRows[0].Purpose, 'Hiring / Recruiting');
+
+  const viewRows = buildPortfolioViewExcelRows([
+    {
+      id: 'vw_1',
+      path: '/',
+      referrer: 'Direct',
+      device: 'Desktop',
+      createdAt: '2026-12-19T12:00:00.000Z',
+    },
+  ]);
+  assert.equal(viewRows.length, 1);
+  assert.equal(viewRows[0]['Page Path'], '/');
+  assert.equal(viewRows[0].Device, 'Desktop');
 });

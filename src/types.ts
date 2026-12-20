@@ -171,3 +171,28 @@ export interface ContributionDay {
   count: number;
   level: 0 | 1 | 2 | 3 | 4;
 }
+
+export type ResumeDownloadPurpose =
+  | 'Hiring / Recruiting'
+  | 'Internship Opportunity'
+  | 'Project Collaboration'
+  | 'Academic / Reference'
+  | 'Other';
+
+export interface ResumeDownloadRecord {
+  id: string;
+  email: string;
+  name: string;
+  purpose: ResumeDownloadPurpose;
+  note: string;
+  sourcePage: string;
+  createdAt: string;
+}
+
+export interface PortfolioViewRecord {
+  id: string;
+  path: string;
+  referrer: string;
+  device: 'Desktop' | 'Mobile' | 'Tablet';
+  createdAt: string;
+}

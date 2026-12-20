@@ -76,6 +76,37 @@
         "read": { "type": "boolean" }
       },
       "required": ["name", "email", "subject", "message", "createdAt", "read"]
+    },
+    "ResumeDownload": {
+      "title": "ResumeDownload",
+      "description": "Visitor email and purpose captured before resume PDF download (PII isolated to admin).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "purpose": {
+          "type": "string",
+          "enum": ["Hiring / Recruiting", "Internship Opportunity", "Project Collaboration", "Academic / Reference", "Other"]
+        },
+        "note": { "type": "string", "maxLength": 500 },
+        "sourcePage": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "email", "name", "purpose", "note", "sourcePage", "createdAt"]
+    },
+    "PortfolioView": {
+      "title": "PortfolioView",
+      "description": "Lightweight session visit record for portfolio viewer analytics (admin read only).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "path": { "type": "string", "maxLength": 160 },
+        "referrer": { "type": "string", "maxLength": 240 },
+        "device": { "type": "string", "enum": ["Desktop", "Mobile", "Tablet"] },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "path", "referrer", "device", "createdAt"]
     }
   },
   "firestore": {
@@ -102,6 +133,14 @@
     "/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Private contact form submissions (PII isolated to admin)."
+    },
+    "/resumeDownloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/ResumeDownload" },
+      "description": "Resume download gate logs containing requester email and purpose (PII isolated to admin)."
+    },
+    "/portfolioViews/{viewId}": {
+      "schema": { "$ref": "#/entities/PortfolioView" },
+      "description": "Anonymous session-level portfolio viewer logs (admin read only)."
     }
   }
 }

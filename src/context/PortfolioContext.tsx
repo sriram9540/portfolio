@@ -37,8 +37,11 @@ import {
   ContactMessage,
   EducationItem,
   ExperienceItem,
+  PortfolioViewRecord,
   ProfileData,
   ProjectItem,
+  ResumeDownloadPurpose,
+  ResumeDownloadRecord,
   RoadmapMeta,
   RoadmapNode,
   SkillGroup,
@@ -46,6 +49,7 @@ import {
   ThemeMode,
   UpdateEntry,
 } from '../types';
+import { detectDeviceType } from '../utils/portfolioLogic';
 
 const THEME_STORAGE_KEY = 'tc_portfolio_theme_v1';
 const LOCAL_CACHE_KEY = 'tc_portfolio_cache_v1';
@@ -77,6 +81,8 @@ interface PortfolioContextValue {
   skills: SkillGroup[];
   certifications: CertificationItem[];
   messages: ContactMessage[];
+  resumeDownloads: ResumeDownloadRecord[];
+  portfolioViews: PortfolioViewRecord[];
   loadingData: boolean;
   syncStatus: 'idle' | 'saving' | 'saved' | 'error';
 
@@ -95,6 +101,13 @@ interface PortfolioContextValue {
     message: string;
     source?: string;
   }) => Promise<void>;
+  recordResumeDownload: (payload: {
+    email: string;
+    name?: string;
+    purpose: ResumeDownloadPurpose;
+    note?: string;
+    sourcePage?: string;
+  }) => Promise<void>;
 
   // Admin CRUD actions
   saveProfile: (next: ProfileData) => Promise<void>;
@@ -108,8 +121,12 @@ interface PortfolioContextValue {
   saveSocial: (social: SocialLink) => Promise<void>;
   toggleMessageRead: (id: string, read: boolean) => Promise<void>;
   deleteMessage: (id: string) => Promise<void>;
+  deleteResumeDownload: (id: string) => Promise<void>;
+  deletePortfolioView: (id: string) => Promise<void>;
   seedInitialDataToCloud: () => Promise<void>;
   loadMessages: () => Promise<void>;
+  loadResumeDownloads: () => Promise<void>;
+  loadPortfolioViews: () => Promise<void>;
   exportBackupJson: () => string;
   toast: { message: string; tone: 'info' | 'error' } | null;
   showToast: (message: string, tone?: 'info' | 'error') => void;
@@ -152,6 +169,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [updates, setUpdates] = useState<UpdateEntry[]>(INITIAL_UPDATES);
   const [socials, setSocials] = useState<SocialLink[]>(INITIAL_SOCIALS);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
+  const [resumeDownloads, setResumeDownloads] = useState<ResumeDownloadRecord[]>([]);
+  const [portfolioViews, setPortfolioViews] = useState<PortfolioViewRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
@@ -360,6 +379,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const signOutAdmin = useCallback(async () => {
     await signOut(auth);
     setMessages([]);
+    setResumeDownloads([]);
+    setPortfolioViews([]);
     showToast('Signed out.');
   }, [showToast]);
 
@@ -376,11 +397,64 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isAdmin]);
 
+  const loadResumeDownloads = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const snap = await getDocs(query(collection(db, 'resumeDownloads'), limit(200)));
+      const loaded = snap.docs
+        .map((d) => ({ ...(d.data() as ResumeDownloadRecord), id: d.id }))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      setResumeDownloads(loaded);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'resumeDownloads');
+    }
+  }, [isAdmin]);
+
+  const loadPortfolioViews = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const snap = await getDocs(query(collection(db, 'portfolioViews'), limit(200)));
+      const loaded = snap.docs
+        .map((d) => ({ ...(d.data() as PortfolioViewRecord), id: d.id }))
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      setPortfolioViews(loaded);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'portfolioViews');
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     if (authReady && isAdmin) {
       loadMessages().catch(() => {});
+      loadResumeDownloads().catch(() => {});
+      loadPortfolioViews().catch(() => {});
     }
-  }, [authReady, isAdmin, loadMessages]);
+  }, [authReady, isAdmin, loadMessages, loadResumeDownloads, loadPortfolioViews]);
+
+  // Anonymous once-per-session viewer tracking (skips /admin and signed-in owner visits)
+  useEffect(() => {
+    if (!authReady || isAdmin) return;
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname || '/';
+    if (path.startsWith('/admin')) return;
+    try {
+      if (window.sessionStorage.getItem('tc_view_logged') === '1') return;
+      window.sessionStorage.setItem('tc_view_logged', '1');
+    } catch {
+      return;
+    }
+    const id = `vw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const record: PortfolioViewRecord = {
+      id,
+      path: path.slice(0, 160),
+      referrer: (document.referrer || 'Direct').slice(0, 240),
+      device: detectDeviceType(window.innerWidth),
+      createdAt: new Date().toISOString(),
+    };
+    setDoc(doc(db, 'portfolioViews', id), record).catch(() => {
+      // Silently ignore offline/ad-block errors so visitor experience is never interrupted
+    });
+  }, [authReady, isAdmin]);
 
   const submitContactMessage = useCallback(
     async (payload: {
@@ -408,6 +482,36 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [],
+  );
+
+  const recordResumeDownload = useCallback(
+    async (payload: {
+      email: string;
+      name?: string;
+      purpose: ResumeDownloadPurpose;
+      note?: string;
+      sourcePage?: string;
+    }) => {
+      const id = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const record: ResumeDownloadRecord = {
+        id,
+        email: payload.email.trim().slice(0, 160),
+        name: (payload.name || '').trim().slice(0, 120),
+        purpose: payload.purpose,
+        note: (payload.note || '').trim().slice(0, 500),
+        sourcePage: (payload.sourcePage || currentPath || '/').slice(0, 120),
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        await setDoc(doc(db, 'resumeDownloads', id), record);
+        if (isAdmin) {
+          setResumeDownloads((prev) => [record, ...prev]);
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `resumeDownloads/${id}`);
+      }
+    },
+    [currentPath, isAdmin],
   );
 
   const runSave = useCallback(
@@ -594,6 +698,32 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     [showToast],
   );
 
+  const deleteResumeDownload = useCallback(
+    async (id: string) => {
+      setResumeDownloads((prev) => prev.filter((r) => r.id !== id));
+      try {
+        await deleteDoc(doc(db, 'resumeDownloads', id));
+        showToast('Download log removed.');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `resumeDownloads/${id}`);
+      }
+    },
+    [showToast],
+  );
+
+  const deletePortfolioView = useCallback(
+    async (id: string) => {
+      setPortfolioViews((prev) => prev.filter((v) => v.id !== id));
+      try {
+        await deleteDoc(doc(db, 'portfolioViews', id));
+        showToast('Viewer entry removed.');
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `portfolioViews/${id}`);
+      }
+    },
+    [showToast],
+  );
+
   // Explicit admin-triggered one-time cloud seed
   const seedInitialDataToCloud = useCallback(async () => {
     if (!isAdmin) return;
@@ -662,6 +792,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       skills: INITIAL_SKILLS,
       certifications: INITIAL_CERTIFICATIONS,
       messages,
+      resumeDownloads,
+      portfolioViews,
       loadingData,
       syncStatus,
       authReady,
@@ -670,6 +802,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       signInAsAdmin,
       signOutAdmin,
       submitContactMessage,
+      recordResumeDownload,
       saveProfile,
       saveProject,
       deleteProject,
@@ -681,8 +814,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       saveSocial,
       toggleMessageRead,
       deleteMessage,
+      deleteResumeDownload,
+      deletePortfolioView,
       seedInitialDataToCloud,
       loadMessages,
+      loadResumeDownloads,
+      loadPortfolioViews,
       exportBackupJson,
       toast,
       showToast,
@@ -704,6 +841,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       updates,
       socials,
       messages,
+      resumeDownloads,
+      portfolioViews,
       loadingData,
       syncStatus,
       authReady,
@@ -712,6 +851,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       signInAsAdmin,
       signOutAdmin,
       submitContactMessage,
+      recordResumeDownload,
       saveProfile,
       saveProject,
       deleteProject,
@@ -723,8 +863,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       saveSocial,
       toggleMessageRead,
       deleteMessage,
+      deleteResumeDownload,
+      deletePortfolioView,
       seedInitialDataToCloud,
       loadMessages,
+      loadResumeDownloads,
+      loadPortfolioViews,
       exportBackupJson,
       toast,
       showToast,
