@@ -5,6 +5,8 @@ import {
   ResumeDownloadPurpose,
   ResumeDownloadRecord,
   RoadmapNode,
+  SiteSettings,
+  ThemePreset,
   UpdateCategory,
   UpdateEntry,
 } from '../types';
@@ -309,6 +311,7 @@ export function buildResumeDownloadExcelRows(records: ResumeDownloadRecord[]) {
   return records.map((r) => ({
     Date: r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '',
     Email: r.email,
+    Verified: r.verified ? `Yes (${r.verifiedBy === 'google' ? 'Google' : 'Auth'})` : 'No',
     'Name / Org': r.name || '—',
     Purpose: r.purpose,
     Note: r.note || '—',
@@ -323,4 +326,86 @@ export function buildPortfolioViewExcelRows(records: PortfolioViewRecord[]) {
     Device: v.device,
     Referrer: v.referrer || 'Direct',
   }));
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: 'signal-red',
+    name: 'Signal Red',
+    description: 'Editorial cream paper & signature red accent',
+    accentColor: '#F0352A',
+    lightBg: '#F7F5F0',
+    darkBg: '#0F0F0F',
+  },
+  {
+    id: 'cobalt-blueprint',
+    name: 'Cobalt Blueprint',
+    description: 'Crisp drafting paper & engineering blue',
+    accentColor: '#1D4ED8',
+    lightBg: '#F3F6FA',
+    darkBg: '#0D1117',
+  },
+  {
+    id: 'forest-editorial',
+    name: 'Forest Editorial',
+    description: 'Muted sage paper & deep botanical green',
+    accentColor: '#15803D',
+    lightBg: '#F4F6F2',
+    darkBg: '#0E1310',
+  },
+  {
+    id: 'burnt-amber',
+    name: 'Burnt Amber',
+    description: 'Warm archival sand & terracotta orange',
+    accentColor: '#C2410C',
+    lightBg: '#F8F4EE',
+    darkBg: '#12100E',
+  },
+  {
+    id: 'royal-plum',
+    name: 'Royal Plum',
+    description: 'Soft gallery tint & refined violet accent',
+    accentColor: '#7E22CE',
+    lightBg: '#F6F4F7',
+    darkBg: '#110E14',
+  },
+  {
+    id: 'monochrome-ink',
+    name: 'Monochrome Ink',
+    description: 'Minimalist greyscale editorial contrast',
+    accentColor: '#262626',
+    lightBg: '#F5F5F4',
+    darkBg: '#0C0C0C',
+  },
+];
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  requireEmailVerification: true,
+  themePreset: 'signal-red',
+  accentColor: '#F0352A',
+  lightBg: '#F7F5F0',
+  darkBg: '#0F0F0F',
+  defaultMode: 'light',
+};
+
+export function isValidHexColor(hex: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(hex.trim());
+}
+
+export function hexToRgbTuple(hex: string): string {
+  const clean = isValidHexColor(hex) ? hex.trim().slice(1) : 'F0352A';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
+export function darkenHex(hex: string, ratio = 0.14): string {
+  const clean = isValidHexColor(hex) ? hex.trim().slice(1) : 'F0352A';
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n * (1 - ratio))));
+  const toHex = (n: number) => clamp(n).toString(16).padStart(2, '0');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
 }

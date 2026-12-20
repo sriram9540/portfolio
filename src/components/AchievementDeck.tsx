@@ -52,7 +52,7 @@ export function AchievementDeck() {
                       className="w-full h-full object-cover opacity-90"
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F0F0F] via-[#0F0F0F]/82 to-transparent p-5 text-left text-[#F7F5F0]">
-                      <p className="micro-label text-[#F0352A] mb-1.5">{item.category}</p>
+                      <p className="micro-label text-[var(--red)] mb-1.5">{item.category}</p>
                       <p className="font-display text-[17px] uppercase tracking-[-0.015em] leading-[1.12] line-clamp-2">
                         {item.title}
                       </p>
@@ -65,7 +65,7 @@ export function AchievementDeck() {
           <button
             type="button"
             onClick={() => setSpread(true)}
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-5 py-2.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-5 py-2.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
           >
             <Layers size={13} />
             <span>Click stack to spread ({items.length} highlights)</span>
@@ -88,7 +88,7 @@ export function AchievementDeck() {
                   aria-label={`Select achievement ${item.title}`}
                   className={`relative w-16 h-16 lg:w-[74px] lg:h-[74px] rounded-xl overflow-hidden shrink-0 border-2 transition-all duration-300 ${
                     active
-                      ? 'border-[#F0352A] scale-105 shadow-md'
+                      ? 'border-[var(--red)] scale-105 shadow-md'
                       : 'border-transparent opacity-60 hover:opacity-100'
                   }`}
                 >
@@ -105,14 +105,14 @@ export function AchievementDeck() {
           {/* Middle Editorial Caption */}
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="micro-label text-[#F0352A]">
+              <p className="micro-label text-[var(--red)]">
                 {current.category} <span className="text-[var(--muted)]">/</span>{' '}
                 {formatDisplayDate(current.date)}
               </p>
               <button
                 type="button"
                 onClick={() => setSpread(false)}
-                className="micro-label text-[var(--muted)] hover:text-[#F0352A] transition-colors"
+                className="micro-label text-[var(--muted)] hover:text-[var(--red)] transition-colors"
               >
                 Stack again
               </button>
@@ -130,10 +130,10 @@ export function AchievementDeck() {
               <button
                 type="button"
                 onClick={() => navigate(`/updates/${current.slug}`)}
-                className="group inline-flex items-center gap-2.5 rounded-full bg-[var(--ink)] text-[var(--bg)] pl-4 pr-1.5 py-1.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-[var(--ink)] text-[var(--bg)] pl-4 pr-1.5 py-1.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
               >
                 <span>Read entry</span>
-                <span className="w-6 h-6 rounded-full bg-[#F0352A] text-white group-hover:bg-white group-hover:text-[#F0352A] flex items-center justify-center transition-colors">
+                <span className="w-6 h-6 rounded-full bg-[var(--red)] text-white group-hover:bg-white group-hover:text-[var(--red)] flex items-center justify-center transition-colors">
                   <ArrowUpRight size={13} />
                 </span>
               </button>
@@ -142,7 +142,7 @@ export function AchievementDeck() {
                   href={current.linkUrl}
                   target={current.linkUrl.startsWith('http') || current.linkUrl.endsWith('.pdf') ? '_blank' : undefined}
                   rel="noreferrer"
-                  className="micro-label text-[var(--ink)] hover:text-[#F0352A] underline underline-offset-4"
+                  className="micro-label text-[var(--ink)] hover:text-[var(--red)] underline underline-offset-4"
                 >
                   {current.linkLabel || 'Open link'}
                 </a>

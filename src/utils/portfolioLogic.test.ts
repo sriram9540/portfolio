@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { INITIAL_ROADMAP_NODES, INITIAL_UPDATES } from '../data/seed';
 import {
+  THEME_PRESETS,
   buildContributionHeatmap,
   buildPortfolioViewExcelRows,
   buildResumeDownloadExcelRows,
@@ -9,9 +10,12 @@ import {
   calculateOverallRoadmapProgress,
   clampProgress,
   countRoadmapByStatus,
+  darkenHex,
   detectDeviceType,
   filterAndGroupUpdates,
   formatDisplayDate,
+  hexToRgbTuple,
+  isValidHexColor,
   matchRoute,
   slugify,
   validateContactForm,
@@ -171,11 +175,14 @@ test('detectDeviceType and Excel row builders produce clean tabular output', () 
       purpose: 'Hiring / Recruiting',
       note: 'ML Intern',
       sourcePage: '/about',
+      verified: true,
+      verifiedBy: 'google',
       createdAt: '2026-12-19T12:00:00.000Z',
     },
   ]);
   assert.equal(dlRows.length, 1);
   assert.equal(dlRows[0].Email, 'recruiter@co.com');
+  assert.equal(dlRows[0].Verified, 'Yes (Google)');
   assert.equal(dlRows[0].Purpose, 'Hiring / Recruiting');
 
   const viewRows = buildPortfolioViewExcelRows([
@@ -190,4 +197,14 @@ test('detectDeviceType and Excel row builders produce clean tabular output', () 
   assert.equal(viewRows.length, 1);
   assert.equal(viewRows[0]['Page Path'], '/');
   assert.equal(viewRows[0].Device, 'Desktop');
+});
+
+test('theme color helpers validate hex, convert RGB tuple, and darken accurately', () => {
+  assert.equal(isValidHexColor('#F0352A'), true);
+  assert.equal(isValidHexColor('#1d4ed8'), true);
+  assert.equal(isValidHexColor('not-a-color'), false);
+  assert.equal(hexToRgbTuple('#F0352A'), '240, 53, 42');
+  assert.equal(hexToRgbTuple('bad'), '240, 53, 42');
+  assert.equal(darkenHex('#FFFFFF', 0.5), '#808080');
+  assert.ok(THEME_PRESETS.length >= 6);
 });

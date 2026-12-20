@@ -15,7 +15,7 @@ const CERT_CATEGORIES: ('All' | CertificationItem['category'])[] = [
 ];
 
 export function AboutPage() {
-  const { profile, education, experience, skills, certifications } = usePortfolio();
+  const { profile, activePortraitUrl, education, experience, skills, certifications } = usePortfolio();
   const [certFilter, setCertFilter] = useState<'All' | CertificationItem['category']>('All');
 
   const visibleCerts = certifications.filter((c) =>
@@ -33,13 +33,13 @@ export function AboutPage() {
         {/* Hero Intro */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-8 space-y-6">
-            <p className="micro-label text-[#F0352A]">
+            <p className="micro-label text-[var(--red)]">
               About <span className="text-[var(--muted)]">/</span> {profile.fullLegalName}
             </p>
             <h1 className="font-display text-[clamp(2.8rem,7vw,6rem)] uppercase tracking-[-0.04em] leading-[0.9] text-[var(--ink)]">
               Curious builder.
               <br />
-              <span className="text-[#F0352A]">Strong foundations.</span>
+              <span className="text-[var(--red)]">Strong foundations.</span>
             </h1>
             <span className="red-rule" />
             <p className="text-base sm:text-lg leading-relaxed text-[var(--muted)] max-w-2xl">
@@ -53,12 +53,12 @@ export function AboutPage() {
           <div className="lg:col-span-4">
             <div className="paper-card rounded-2xl overflow-hidden bg-[var(--surface-alt)]">
               <img
-                src={profile.portraitUrl}
+                src={activePortraitUrl}
                 alt={profile.fullLegalName}
                 className="w-full aspect-[3/4] object-contain object-bottom pt-4 px-2"
               />
               <div className="p-4 border-t border-[var(--hairline)] bg-[var(--surface)]">
-                <p className="micro-label text-[#F0352A] mb-1">Marwadi University</p>
+                <p className="micro-label text-[var(--red)] mb-1">Marwadi University</p>
                 <p className="text-sm font-medium text-[var(--ink)]">{profile.degree}</p>
                 <p className="font-mono-code text-[11px] text-[var(--muted)] mt-1">
                   {profile.location}
@@ -71,7 +71,7 @@ export function AboutPage() {
         {/* Key Facts Row */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-y border-[var(--hairline)] py-8">
           <div>
-            <p className="font-display text-4xl text-[#F0352A]">9.6/10</p>
+            <p className="font-display text-4xl text-[var(--red)]">9.6/10</p>
             <p className="micro-label text-[var(--muted)] mt-1">B.Tech 1st Year GPA</p>
           </div>
           <div>
@@ -91,7 +91,7 @@ export function AboutPage() {
         {/* Experience & Leadership Timeline */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-4">
-            <p className="micro-label text-[#F0352A] mb-2">Timeline</p>
+            <p className="micro-label text-[var(--red)] mb-2">Timeline</p>
             <h2 className="font-display text-3xl sm:text-4xl uppercase tracking-[-0.03em] text-[var(--ink)]">
               Experience & Campus Roles
             </h2>
@@ -101,11 +101,11 @@ export function AboutPage() {
             {experience.map((exp) => (
               <div
                 key={exp.id}
-                className="paper-card rounded-2xl p-6 space-y-3 border-l-4 border-l-[#F0352A]"
+                className="paper-card rounded-2xl p-6 space-y-3 border-l-4 border-l-[var(--red)]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="micro-label text-[#F0352A]">
+                    <p className="micro-label text-[var(--red)]">
                       {exp.type === 'leadership' ? 'Leadership' : 'Training'}
                     </p>
                     <h3 className="font-display text-xl sm:text-2xl uppercase tracking-tight text-[var(--ink)] mt-0.5">
@@ -135,7 +135,7 @@ export function AboutPage() {
         {/* Education */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-4">
-            <p className="micro-label text-[#F0352A] mb-2">Academics</p>
+            <p className="micro-label text-[var(--red)] mb-2">Academics</p>
             <h2 className="font-display text-3xl sm:text-4xl uppercase tracking-[-0.03em] text-[var(--ink)]">
               Education
             </h2>
@@ -145,7 +145,7 @@ export function AboutPage() {
             {education.map((ed) => (
               <div key={ed.id} className="paper-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-[#F0352A]">
+                  <div className="flex items-center gap-2 text-[var(--red)]">
                     <GraduationCap size={16} />
                     <span className="micro-label">{ed.period}</span>
                   </div>
@@ -155,7 +155,7 @@ export function AboutPage() {
                   <p className="text-sm text-[var(--muted)]">{ed.program}</p>
                 </div>
                 <div className="sm:text-right shrink-0">
-                  <p className="font-display text-2xl text-[#F0352A]">{ed.grade}</p>
+                  <p className="font-display text-2xl text-[var(--red)]">{ed.grade}</p>
                 </div>
               </div>
             ))}
@@ -165,7 +165,7 @@ export function AboutPage() {
         {/* Skills Grouped */}
         <section className="space-y-8">
           <div>
-            <p className="micro-label text-[#F0352A] mb-2">Capabilities</p>
+            <p className="micro-label text-[var(--red)] mb-2">Capabilities</p>
             <h2 className="font-display text-3xl sm:text-4xl uppercase tracking-[-0.03em] text-[var(--ink)]">
               Skills & Languages
             </h2>
@@ -174,7 +174,7 @@ export function AboutPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {skills.map((grp) => (
               <div key={grp.group} className="paper-card rounded-2xl p-6 space-y-3">
-                <p className="micro-label text-[#F0352A]">{grp.group}</p>
+                <p className="micro-label text-[var(--red)]">{grp.group}</p>
                 <div className="flex flex-wrap gap-2">
                   {grp.items.map((item) => (
                     <span
@@ -194,7 +194,7 @@ export function AboutPage() {
         <section className="space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <p className="micro-label text-[#F0352A] mb-2">Credentials</p>
+              <p className="micro-label text-[var(--red)] mb-2">Credentials</p>
               <h2 className="font-display text-3xl sm:text-4xl uppercase tracking-[-0.03em] text-[var(--ink)]">
                 Certifications ({certifications.length})
               </h2>
@@ -209,8 +209,8 @@ export function AboutPage() {
                   onClick={() => setCertFilter(cat)}
                   className={`px-3.5 py-1.5 rounded-full micro-label border transition-colors ${
                     certFilter === cat
-                      ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                      : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[#F0352A] hover:text-[var(--ink)]'
+                      ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                      : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {cat}
@@ -223,11 +223,11 @@ export function AboutPage() {
             {visibleCerts.map((cert) => (
               <div
                 key={cert.id}
-                className="paper-card rounded-xl p-5 flex items-start justify-between gap-4 hover:border-[#F0352A]/50 transition-colors"
+                className="paper-card rounded-xl p-5 flex items-start justify-between gap-4 hover:border-[var(--red)]/50 transition-colors"
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center gap-2">
-                    <Award size={14} className="text-[#F0352A] shrink-0" />
+                    <Award size={14} className="text-[var(--red)] shrink-0" />
                     <span className="micro-label text-[var(--muted)]">{cert.date}</span>
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-[var(--ink)] leading-snug">
@@ -249,7 +249,7 @@ export function AboutPage() {
                     href={cert.pdfUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border border-[var(--hairline)] micro-label text-[var(--ink)] hover:border-[#F0352A] hover:text-[#F0352A] transition-colors"
+                    className="inline-flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full border border-[var(--hairline)] micro-label text-[var(--ink)] hover:border-[var(--red)] hover:text-[var(--red)] transition-colors"
                   >
                     <FileText size={12} />
                     <span>PDF</span>

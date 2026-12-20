@@ -14,13 +14,13 @@ export function ContactPage() {
 
       <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-10 py-14 lg:py-20 space-y-14">
         <div className="space-y-5 max-w-3xl">
-          <p className="micro-label text-[#F0352A]">
+          <p className="micro-label text-[var(--red)]">
             Contact <span className="text-[var(--muted)]">/</span> Let’s talk
           </p>
           <h1 className="font-display text-[clamp(2.8rem,7vw,6rem)] uppercase tracking-[-0.04em] leading-[0.9] text-[var(--ink)]">
             Available for
             <br />
-            <span className="text-[#F0352A]">meaningful builds.</span>
+            <span className="text-[var(--red)]">meaningful builds.</span>
           </h1>
           <span className="red-rule" />
           <p className="text-base sm:text-lg text-[var(--muted)] leading-relaxed">

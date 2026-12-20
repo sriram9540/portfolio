@@ -7,7 +7,7 @@ export function PageWipe() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[90] bg-[#F0352A] pointer-events-none ${
+      className={`fixed inset-0 z-[90] bg-[var(--red)] pointer-events-none ${
         wipePhase === 'enter' ? 'wipe-enter' : 'wipe-exit'
       }`}
     />

@@ -28,12 +28,14 @@ export function CustomCursor() {
     const onMove = (e: MouseEvent) => {
       targetX = e.clientX;
       targetY = e.clientY;
-      visibleRef.current = true;
       const el = e.target as HTMLElement | null;
+      const overBrushCanvas = Boolean(el?.closest('[data-hide-custom-cursor="true"]'));
+      visibleRef.current = !overBrushCanvas;
       hoveredRef.current = Boolean(
-        el?.closest(
-          'a, button, input, textarea, select, [role="button"], [data-cursor="expand"], .hero-letter',
-        ),
+        !overBrushCanvas &&
+          el?.closest(
+            'a, button, input, textarea, select, [role="button"], [data-cursor="expand"], .hero-letter',
+          ),
       );
     };
 
@@ -77,9 +79,13 @@ export function CustomCursor() {
         ring.style.width = `${ringSize}px`;
         ring.style.height = `${ringSize}px`;
         ring.style.opacity = vis ? '1' : '0';
-        ring.style.backgroundColor = isHov ? 'rgba(240, 53, 42, 0.14)' : 'rgba(240, 53, 42, 0.04)';
+        ring.style.backgroundColor = isHov
+          ? 'rgba(var(--red-rgb), 0.14)'
+          : 'rgba(var(--red-rgb), 0.04)';
         ring.style.borderWidth = isHov ? '1.5px' : '1px';
-        ring.style.borderColor = isHov ? 'rgba(240, 53, 42, 0.85)' : 'rgba(240, 53, 42, 0.45)';
+        ring.style.borderColor = isHov
+          ? 'rgba(var(--red-rgb), 0.85)'
+          : 'rgba(var(--red-rgb), 0.45)';
         ring.style.transform = `translate3d(${ringX - ringSize / 2}px, ${ringY - ringSize / 2}px, 0)`;
       }
 
@@ -119,31 +125,31 @@ export function CustomCursor() {
       <div
         ref={auraRef}
         aria-hidden="true"
-        className="fixed top-0 left-0 z-[118] pointer-events-none rounded-full transition-[width,height,opacity] duration-200 ease-out"
+        className="fixed top-0 left-0 z-[9997] pointer-events-none rounded-full transition-[width,height,opacity] duration-200 ease-out"
         style={{
           width: 280,
           height: 280,
           opacity: 0,
           background:
-            'radial-gradient(circle, rgba(240, 53, 42, 0.14) 0%, rgba(240, 53, 42, 0.05) 45%, rgba(240, 53, 42, 0) 72%)',
+            'radial-gradient(circle, rgba(var(--red-rgb), 0.14) 0%, rgba(var(--red-rgb), 0.05) 45%, rgba(var(--red-rgb), 0) 72%)',
         }}
       />
       <div
         ref={ringRef}
         aria-hidden="true"
-        className="fixed top-0 left-0 z-[119] pointer-events-none rounded-full border transition-[width,height,background-color,opacity,border-color] duration-150 ease-out"
+        className="fixed top-0 left-0 z-[9998] pointer-events-none rounded-full border transition-[width,height,background-color,opacity,border-color] duration-150 ease-out"
         style={{
           width: 44,
           height: 44,
           opacity: 0,
           borderStyle: 'solid',
-          borderColor: 'rgba(240, 53, 42, 0.45)',
+          borderColor: 'rgba(var(--red-rgb), 0.45)',
         }}
       />
       <div
         ref={dotRef}
         aria-hidden="true"
-        className="fixed top-0 left-0 z-[120] pointer-events-none rounded-full bg-[#F0352A] transition-[width,height,opacity] duration-100 ease-out"
+        className="fixed top-0 left-0 z-[9999] pointer-events-none rounded-full bg-[var(--red)] transition-[width,height,opacity] duration-100 ease-out"
         style={{ width: 10, height: 10, opacity: 0 }}
       />
     </>

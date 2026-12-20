@@ -31,7 +31,7 @@ export function ProjectsPage() {
       <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 py-14 lg:py-20 space-y-12">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-3">
-            <p className="micro-label text-[#F0352A]">
+            <p className="micro-label text-[var(--red)]">
               Selected Works <span className="text-[var(--muted)]">/</span> {projects.length} Builds
             </p>
             <h1 className="font-display text-[clamp(2.8rem,7vw,5.8rem)] uppercase tracking-[-0.04em] leading-[0.9] text-[var(--ink)]">
@@ -48,8 +48,8 @@ export function ProjectsPage() {
                 onClick={() => setSelectedTag(tag)}
                 className={`px-3.5 py-1.5 rounded-full micro-label border transition-colors ${
                   selectedTag === tag
-                    ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                    : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[#F0352A] hover:text-[var(--ink)]'
+                    ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                    : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--ink)]'
                 }`}
               >
                 {tag}
@@ -79,21 +79,21 @@ export function ProjectsPage() {
                     {String(idx + 1).padStart(2, '0')} · {project.year}
                   </div>
                   {project.isPlaceholder && (
-                    <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full bg-[#F0352A] text-white micro-label">
+                    <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full bg-[var(--red)] text-white micro-label">
                       Placeholder Slot
                     </div>
                   )}
                 </button>
 
                 <div className="p-6 sm:p-7 space-y-3">
-                  <p className="micro-label text-[#F0352A]">
+                  <p className="micro-label text-[var(--red)]">
                     {project.tags.join(' / ')}
                   </p>
                   <h2 className="font-display text-3xl uppercase tracking-[-0.03em] text-[var(--ink)]">
                     <button
                       type="button"
                       onClick={() => navigate(`/projects/${project.slug}`)}
-                      className="text-left hover:text-[#F0352A] transition-colors"
+                      className="text-left hover:text-[var(--red)] transition-colors"
                     >
                       {project.title}
                     </button>
@@ -106,12 +106,12 @@ export function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/projects/${project.slug}`)}
-                  className="group/btn inline-flex items-center gap-2 micro-label text-[var(--ink)] hover:text-[#F0352A] transition-colors"
+                  className="group/btn inline-flex items-center gap-2 micro-label text-[var(--ink)] hover:text-[var(--red)] transition-colors"
                 >
                   <span>Case Study</span>
                   <ArrowUpRight
                     size={14}
-                    className="text-[#F0352A] group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform"
+                    className="text-[var(--red)] group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform"
                   />
                 </button>
 
@@ -121,7 +121,7 @@ export function ProjectsPage() {
                       href={project.liveUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 micro-label text-[#F0352A] hover:underline"
+                      className="inline-flex items-center gap-1 micro-label text-[var(--red)] hover:underline"
                     >
                       <span>Live Demo</span>
                       <ExternalLink size={11} />
@@ -132,7 +132,7 @@ export function ProjectsPage() {
                       href={project.repoUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 micro-label text-[var(--muted)] hover:text-[#F0352A]"
+                      className="inline-flex items-center gap-1 micro-label text-[var(--muted)] hover:text-[var(--red)]"
                     >
                       <Github size={12} />
                       <span>Source</span>

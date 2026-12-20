@@ -60,13 +60,13 @@ function PortfolioShell() {
       default:
         return (
           <div className="min-h-[65vh] flex flex-col items-center justify-center px-6 py-20 text-center space-y-5">
-            <p className="micro-label text-[#F0352A]">404 / Not Found</p>
+            <p className="micro-label text-[var(--red)]">404 / Not Found</p>
             <h1 className="font-display text-5xl uppercase text-[var(--ink)]">Lost the route.</h1>
             <span className="red-rule" />
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-6 py-2.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+              className="rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-6 py-2.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
             >
               Return Home
             </button>
@@ -93,7 +93,7 @@ function PortfolioShell() {
           role="status"
           className={`fixed bottom-5 right-5 z-[115] px-4 py-2.5 rounded-full shadow-2xl font-mono-code text-xs border ${
             toast.tone === 'error'
-              ? 'bg-[#F0352A] text-white border-[#D4281E]'
+              ? 'bg-[var(--red)] text-white border-[var(--red-dark)]'
               : 'bg-[#141414] text-[#F7F5F0] border-white/15'
           }`}
         >

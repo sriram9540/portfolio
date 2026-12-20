@@ -159,11 +159,11 @@ export function RoadmapPage() {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-md bg-[#F0352A] text-white font-display text-xs flex items-center justify-center tracking-tighter">
+              <span className="w-7 h-7 rounded-md bg-[var(--red)] text-white font-display text-xs flex items-center justify-center tracking-tighter">
                 {profile.monogram}
               </span>
               <p className="micro-label text-[#8A8A85]">
-                Roadmap Overview <span className="text-[#F0352A]">/</span> 2025 → 2029
+                Roadmap Overview <span className="text-[var(--red)]">/</span> 2025 → 2029
               </p>
             </div>
             <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl uppercase tracking-[-0.04em] leading-[0.9]">
@@ -179,8 +179,8 @@ export function RoadmapPage() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-3.5 py-1.5 rounded-full micro-label border transition-colors ${
                   activeTab === tab
-                    ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                    : 'border-white/15 text-[#A3A39C] hover:border-[#F0352A] hover:text-white'
+                    ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                    : 'border-white/15 text-[#A3A39C] hover:border-[var(--red)] hover:text-white'
                 }`}
               >
                 {tab}
@@ -193,7 +193,7 @@ export function RoadmapPage() {
                 className={`ml-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full micro-label border transition-colors ${
                   editMode
                     ? 'bg-[#F7F5F0] text-[#0F0F0F] border-[#F7F5F0]'
-                    : 'border-[#F0352A]/60 text-[#F0352A] hover:bg-[#F0352A] hover:text-white'
+                    : 'border-[var(--red)]/60 text-[var(--red)] hover:bg-[var(--red)] hover:text-white'
                 }`}
               >
                 <Edit3 size={12} />
@@ -207,7 +207,7 @@ export function RoadmapPage() {
         <div className="rounded-[28px] border border-white/10 bg-[#141414] overflow-hidden relative shadow-2xl">
           <div className="absolute top-4 left-5 z-20 flex items-center gap-3 pointer-events-none">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0F0F0F]/80 backdrop-blur-md border border-white/10 micro-label text-[#F7F5F0]">
-              <span className="w-2 h-2 rounded-full bg-[#F0352A]" />
+              <span className="w-2 h-2 rounded-full bg-[var(--red)]" />
               {editMode ? 'Edit Mode: drag pin or click node' : 'Click any milestone station'}
             </span>
           </div>
@@ -230,7 +230,7 @@ export function RoadmapPage() {
                 </feMerge>
               </filter>
               <linearGradient id="routeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#F0352A" />
+                <stop offset="0%" stopColor="var(--red)" />
                 <stop offset="48%" stopColor="#FF554A" />
                 <stop offset="100%" stopColor="rgba(247,245,240,0.22)" />
               </linearGradient>
@@ -270,13 +270,13 @@ export function RoadmapPage() {
               const isCurrent = node.id === roadmapMeta.currentNodeId;
               const fillColor =
                 node.status === 'done'
-                  ? '#F0352A'
+                  ? 'var(--red)'
                   : node.status === 'in_progress'
                     ? '#F7F5F0'
                     : '#1F1F1D';
               const strokeColor =
                 node.status === 'done' || node.status === 'in_progress' || isSelected
-                  ? '#F0352A'
+                  ? 'var(--red)'
                   : 'rgba(247,245,240,0.35)';
               return (
                 <g
@@ -292,7 +292,7 @@ export function RoadmapPage() {
                   }}
                 >
                   {isSelected && (
-                    <circle r="20" fill="none" stroke="#F0352A" strokeWidth="1.5" opacity="0.6" />
+                    <circle r="20" fill="none" stroke="var(--red)" strokeWidth="1.5" opacity="0.6" />
                   )}
                   <circle
                     r={isCurrent ? 11 : 8.5}
@@ -333,7 +333,7 @@ export function RoadmapPage() {
               }}
               className={isAdmin && editMode ? 'cursor-grab' : 'pointer-events-none'}
             >
-              <circle r="18" fill="#F0352A" opacity="0.28" className="pulse-ring" />
+              <circle r="18" fill="var(--red)" opacity="0.28" className="pulse-ring" />
               <g transform="translate(0, -34)">
                 <rect
                   x="-46"
@@ -341,7 +341,7 @@ export function RoadmapPage() {
                   width="92"
                   height="22"
                   rx="11"
-                  fill="#F0352A"
+                  fill="var(--red)"
                   stroke="#0F0F0F"
                   strokeWidth="2"
                 />
@@ -370,7 +370,7 @@ export function RoadmapPage() {
               <>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="micro-label text-[#F0352A]">
+                    <p className="micro-label text-[var(--red)]">
                       {selectedNode.phase} <span className="text-[#8A8A85]">/</span>{' '}
                       Target {selectedNode.targetDate}
                     </p>
@@ -379,7 +379,7 @@ export function RoadmapPage() {
                     </h2>
                   </div>
                   <div className="text-right">
-                    <p className="font-display text-3xl text-[#F0352A]">
+                    <p className="font-display text-3xl text-[var(--red)]">
                       {selectedNode.status === 'done' ? 100 : selectedNode.progress}%
                     </p>
                     <p className="micro-label text-[#8A8A85] capitalize">
@@ -391,7 +391,7 @@ export function RoadmapPage() {
                 {/* Progress Bar */}
                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-[#F0352A] transition-all duration-500"
+                    className="h-full bg-[var(--red)] transition-all duration-500"
                     style={{
                       width: `${selectedNode.status === 'done' ? 100 : selectedNode.progress}%`,
                     }}
@@ -402,7 +402,7 @@ export function RoadmapPage() {
                   <>
                     <p className="text-sm text-[#D1D1CA] leading-relaxed">{selectedNode.summary}</p>
                     {selectedNode.notes && (
-                      <p className="font-mono-code text-xs text-[#8A8A85] border-l-2 border-[#F0352A] pl-3">
+                      <p className="font-mono-code text-xs text-[#8A8A85] border-l-2 border-[var(--red)] pl-3">
                         {selectedNode.notes}
                       </p>
                     )}
@@ -416,13 +416,13 @@ export function RoadmapPage() {
                             key={sk.name}
                             className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border text-xs ${
                               sk.done
-                                ? 'border-[#F0352A]/40 bg-[#F0352A]/10 text-[#F7F5F0]'
+                                ? 'border-[var(--red)]/40 bg-[var(--red)]/10 text-[#F7F5F0]'
                                 : 'border-white/10 bg-white/[0.02] text-[#A3A39C]'
                             }`}
                           >
                             <span
                               className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                                sk.done ? 'bg-[#F0352A] text-white' : 'border border-white/25'
+                                sk.done ? 'bg-[var(--red)] text-white' : 'border border-white/25'
                               }`}
                             >
                               {sk.done && <Check size={10} />}
@@ -445,10 +445,10 @@ export function RoadmapPage() {
                                 key={slug}
                                 type="button"
                                 onClick={() => navigate(`/projects/${slug}`)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/15 micro-label text-[#F7F5F0] hover:border-[#F0352A]"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/15 micro-label text-[#F7F5F0] hover:border-[var(--red)]"
                               >
                                 <span>{proj?.title || slug}</span>
-                                <ArrowUpRight size={12} className="text-[#F0352A]" />
+                                <ArrowUpRight size={12} className="text-[var(--red)]" />
                               </button>
                             );
                           })}
@@ -503,7 +503,7 @@ export function RoadmapPage() {
                             onChange={(e) =>
                               setDraft({ ...draft, progress: Number(e.target.value) })
                             }
-                            className="w-full accent-[#F0352A] mt-2"
+                            className="w-full accent-[var(--red)] mt-2"
                           />
                         </label>
                       </div>
@@ -524,7 +524,7 @@ export function RoadmapPage() {
                                   next[idx] = { ...sk, done: e.target.checked };
                                   setDraft({ ...draft, skills: next });
                                 }}
-                                className="accent-[#F0352A]"
+                                className="accent-[var(--red)]"
                               />
                               <span>{sk.name}</span>
                             </label>
@@ -536,14 +536,14 @@ export function RoadmapPage() {
                         <button
                           type="button"
                           onClick={handleSaveDraft}
-                          className="px-4 py-2 rounded-full bg-[#F0352A] text-white micro-label font-semibold"
+                          className="px-4 py-2 rounded-full bg-[var(--red)] text-white micro-label font-semibold"
                         >
                           Save Node
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSetAsCurrent(selectedNode)}
-                          className="px-4 py-2 rounded-full border border-white/25 text-white micro-label hover:border-[#F0352A]"
+                          className="px-4 py-2 rounded-full border border-white/25 text-white micro-label hover:border-[var(--red)]"
                         >
                           Set as Current
                         </button>
@@ -577,7 +577,7 @@ export function RoadmapPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <p className="micro-label text-[#8A8A85]">Overall Journey</p>
-                  <p className="font-display text-6xl text-[#F0352A] leading-none mt-1">
+                  <p className="font-display text-6xl text-[var(--red)] leading-none mt-1">
                     {countUp}%
                   </p>
                 </div>
@@ -591,7 +591,7 @@ export function RoadmapPage() {
 
               <div className="grid grid-cols-3 gap-3 border-y border-white/10 py-4 text-center">
                 <div>
-                  <p className="font-display text-2xl text-[#F0352A]">{statusCounts.done}</p>
+                  <p className="font-display text-2xl text-[var(--red)]">{statusCounts.done}</p>
                   <p className="micro-label text-[#8A8A85]">Done</p>
                 </div>
                 <div>
@@ -607,7 +607,7 @@ export function RoadmapPage() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <p className="micro-label text-[#8A8A85]">Weekly Study Rhythm (hrs)</p>
-                  <p className="font-mono-code text-[11px] text-[#F0352A]">
+                  <p className="font-mono-code text-[11px] text-[var(--red)]">
                     {roadmapMeta.weeklyHours[roadmapMeta.weeklyHours.length - 1]}h last wk
                   </p>
                 </div>
@@ -615,7 +615,7 @@ export function RoadmapPage() {
                   <polyline
                     points={sparkPoints}
                     fill="none"
-                    stroke="#F0352A"
+                    stroke="var(--red)"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -623,7 +623,7 @@ export function RoadmapPage() {
                   {roadmapMeta.weeklyHours.map((h, i) => {
                     const x = (i / Math.max(1, roadmapMeta.weeklyHours.length - 1)) * 200;
                     const y = 44 - (h / maxHour) * 34;
-                    return <circle key={i} cx={x} cy={y} r="3" fill="#F7F5F0" stroke="#F0352A" strokeWidth="1.5" />;
+                    return <circle key={i} cx={x} cy={y} r="3" fill="#F7F5F0" stroke="var(--red)" strokeWidth="1.5" />;
                   })}
                 </svg>
               </div>
@@ -632,16 +632,16 @@ export function RoadmapPage() {
             {/* Currently Learning / Building */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
               <div className="rounded-2xl bg-[#161616] border border-white/10 p-5 space-y-3">
-                <p className="micro-label text-[#F0352A]">Currently Learning</p>
+                <p className="micro-label text-[var(--red)]">Currently Learning</p>
                 {roadmapMeta.currentlyLearning.map((item) => (
                   <div key={item.title} className="space-y-1">
                     <div className="flex justify-between text-xs font-medium">
                       <span>{item.title}</span>
-                      <span className="font-mono-code text-[#F0352A]">{item.progress}%</span>
+                      <span className="font-mono-code text-[var(--red)]">{item.progress}%</span>
                     </div>
                     <p className="text-[11px] text-[#8A8A85]">{item.focus}</p>
                     <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-full bg-[#F0352A]" style={{ width: `${item.progress}%` }} />
+                      <div className="h-full bg-[var(--red)]" style={{ width: `${item.progress}%` }} />
                     </div>
                   </div>
                 ))}
@@ -653,7 +653,7 @@ export function RoadmapPage() {
         {/* Bottom Scrubbable Milestone Timeline */}
         <div className="rounded-2xl bg-[#161616] border border-white/10 p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="micro-label text-[#F0352A]">Milestone Timeline Scrubber</p>
+            <p className="micro-label text-[var(--red)]">Milestone Timeline Scrubber</p>
             <p className="font-mono-code text-xs text-[#F7F5F0]">
               {sortedNodes[scrubIndex]?.targetDate} — {sortedNodes[scrubIndex]?.title}
             </p>
@@ -669,7 +669,7 @@ export function RoadmapPage() {
               setScrubIndex(i);
               if (sortedNodes[i]) setSelectedNodeId(sortedNodes[i].id);
             }}
-            className="w-full accent-[#F0352A]"
+            className="w-full accent-[var(--red)]"
           />
           <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 pt-1">
             {sortedNodes.map((n, i) => (
@@ -679,11 +679,11 @@ export function RoadmapPage() {
                 onClick={() => handleSelectNode(n)}
                 className={`text-left p-2 rounded-lg border transition-colors ${
                   selectedNode?.id === n.id
-                    ? 'border-[#F0352A] bg-[#F0352A]/12 text-white'
+                    ? 'border-[var(--red)] bg-[var(--red)]/12 text-white'
                     : 'border-white/5 hover:border-white/20 text-[#8A8A85]'
                 }`}
               >
-                <p className="font-mono-code text-[9px] text-[#F0352A]">
+                <p className="font-mono-code text-[9px] text-[var(--red)]">
                   {String(i + 1).padStart(2, '0')}
                 </p>
                 <p className="text-[11px] font-medium truncate">{n.targetDate}</p>

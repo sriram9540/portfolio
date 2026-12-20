@@ -84,9 +84,14 @@ service cloud.firestore {
         incoming().diff(resource.data).affectedKeys().hasOnly(['read']);
     }
 
+    function verificationRequired() {
+      return exists(/databases/$(database)/documents/siteContent/settings) &&
+        get(/databases/$(database)/documents/siteContent/settings).data.requireEmailVerification == true;
+    }
+
     function isValidResumeDownloadCreate(data) {
-      return data.keys().hasAll(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'createdAt']) &&
+      return data.keys().hasAll(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'verified', 'verifiedBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'purpose', 'note', 'sourcePage', 'verified', 'verifiedBy', 'createdAt']) &&
         data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
         data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
         data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
@@ -94,6 +99,10 @@ service cloud.firestore {
         data.purpose in ['Hiring / Recruiting', 'Internship Opportunity', 'Project Collaboration', 'Academic / Reference', 'Other'] &&
         data.note is string && data.note.size() <= 500 &&
         data.sourcePage is string && data.sourcePage.size() <= 120 &&
+        data.verified is bool &&
+        data.verifiedBy in ['google', 'none'] &&
+        (data.verified == false || (isSignedIn() && request.auth.token.email_verified == true && data.email == request.auth.token.email && data.verifiedBy == 'google')) &&
+        (!verificationRequired() || data.verified == true) &&
         data.createdAt is string && data.createdAt.size() <= 64;
     }
 

@@ -7,19 +7,25 @@ import {
   FileSpreadsheet,
   Inbox,
   LogOut,
+  Palette,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { PortraitCutoutStudio } from '../components/PortraitCutoutStudio';
 import { SeoHead } from '../components/SeoHead';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ADMIN_EMAIL } from '../data/seed';
-import { ProjectItem, UpdateCategory, UpdateEntry } from '../types';
+import { ProjectItem, SiteSettings, ThemeMode, UpdateCategory, UpdateEntry } from '../types';
 import {
+  DEFAULT_SITE_SETTINGS,
+  THEME_PRESETS,
   buildPortfolioViewExcelRows,
   buildResumeDownloadExcelRows,
   formatDisplayDate,
+  isValidHexColor,
   slugify,
   validateUpdateDraft,
 } from '../utils/portfolioLogic';
@@ -32,7 +38,8 @@ type AdminTab =
   | 'socials'
   | 'inbox'
   | 'downloads'
-  | 'viewers';
+  | 'viewers'
+  | 'settings';
 
 export function AdminPage() {
   const {
@@ -48,12 +55,19 @@ export function AdminPage() {
     messages,
     resumeDownloads,
     portfolioViews,
+    siteSettings,
+    portraitOverride,
+    activePortraitUrl,
     saveProfile,
+    savePortraitOverride,
+    resetPortraitOverride,
     saveProject,
     deleteProject,
     saveUpdate,
     deleteUpdate,
     saveSocial,
+    saveSiteSettings,
+    previewSiteSettings,
     toggleMessageRead,
     deleteMessage,
     deleteResumeDownload,
@@ -170,6 +184,7 @@ export function AdminPage() {
             {
               Date: '',
               Email: '',
+              Verified: '',
               'Name / Org': '',
               Purpose: '',
               Note: '',
@@ -180,6 +195,7 @@ export function AdminPage() {
     dlSheet['!cols'] = [
       { wch: 22 },
       { wch: 30 },
+      { wch: 14 },
       { wch: 22 },
       { wch: 24 },
       { wch: 36 },
@@ -256,18 +272,18 @@ export function AdminPage() {
       <div className="paper-grain min-h-[70vh] flex items-center justify-center px-5 py-16">
         <SeoHead title="Admin CMS — Private" description="Owner-only content manager." />
         <div className="max-w-md w-full paper-card rounded-2xl p-8 space-y-6 text-center">
-          <div className="w-12 h-12 rounded-full bg-[#F0352A]/12 text-[#F0352A] mx-auto flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full bg-[var(--red)]/12 text-[var(--red)] mx-auto flex items-center justify-center">
             <ShieldCheck size={22} />
           </div>
           <div className="space-y-2">
-            <p className="micro-label text-[#F0352A]">Private Owner CMS</p>
+            <p className="micro-label text-[var(--red)]">Private Owner CMS</p>
             <h1 className="font-display text-3xl uppercase text-[var(--ink)]">Sign in to manage</h1>
             <p className="text-sm text-[var(--muted)]">
               Editing is strictly restricted to <span className="font-mono-code text-xs text-[var(--ink)]">{ADMIN_EMAIL}</span>.
             </p>
           </div>
           {user && !isAdmin && (
-            <p className="text-xs text-[#F0352A] bg-[#F0352A]/10 rounded-lg p-3">
+            <p className="text-xs text-[var(--red)] bg-[var(--red)]/10 rounded-lg p-3">
               Signed in as {user.email}, which does not have owner permissions.
             </p>
           )}
@@ -275,7 +291,7 @@ export function AdminPage() {
             <button
               type="button"
               onClick={signInAsAdmin}
-              className="w-full rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] py-3 micro-label font-semibold hover:bg-[#F0352A] hover:text-white transition-colors"
+              className="w-full rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] py-3 micro-label font-semibold hover:bg-[var(--red)] hover:text-white transition-colors"
             >
               Sign in with Google
             </button>
@@ -283,7 +299,7 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={signOutAdmin}
-                className="w-full py-2 micro-label text-[var(--muted)] hover:text-[#F0352A]"
+                className="w-full py-2 micro-label text-[var(--muted)] hover:text-[var(--red)]"
               >
                 Sign out
               </button>
@@ -304,7 +320,7 @@ export function AdminPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--hairline)] pb-6">
           <div>
-            <p className="micro-label text-[#F0352A]">Owner CMS · {user?.email}</p>
+            <p className="micro-label text-[var(--red)]">Owner CMS · {user?.email}</p>
             <h1 className="font-display text-3xl sm:text-4xl uppercase text-[var(--ink)]">
               Portfolio Control
             </h1>
@@ -313,35 +329,35 @@ export function AdminPage() {
             <button
               type="button"
               onClick={seedInitialDataToCloud}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--hairline)] micro-label hover:border-[#F0352A]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--hairline)] micro-label hover:border-[var(--red)]"
             >
               <CloudUpload size={13} /> Sync to Cloud
             </button>
             <button
               type="button"
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#F0352A] text-[#F0352A] micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--red)] text-[var(--red)] micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
             >
               <FileSpreadsheet size={13} /> Export Excel (.xlsx)
             </button>
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--hairline)] micro-label hover:border-[#F0352A]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[var(--hairline)] micro-label hover:border-[var(--red)]"
             >
               <Download size={13} /> Backup JSON
             </button>
             <button
               type="button"
               onClick={() => navigate('/roadmap')}
-              className="px-3.5 py-2 rounded-full bg-[#141414] text-[#F7F5F0] micro-label hover:bg-[#F0352A]"
+              className="px-3.5 py-2 rounded-full bg-[#141414] text-[#F7F5F0] micro-label hover:bg-[var(--red)]"
             >
               Edit Roadmap →
             </button>
             <button
               type="button"
               onClick={signOutAdmin}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[var(--muted)] micro-label hover:text-[#F0352A]"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-[var(--muted)] micro-label hover:text-[var(--red)]"
             >
               <LogOut size={13} />
             </button>
@@ -360,6 +376,7 @@ export function AdminPage() {
               { id: 'inbox', label: `Inbox (${unreadCount})` },
               { id: 'downloads', label: `Downloads (${resumeDownloads.length})` },
               { id: 'viewers', label: `Viewers (${portfolioViews.length})` },
+              { id: 'settings', label: 'Theme & Settings' },
             ] as { id: AdminTab; label: string }[]
           ).map((t) => (
             <button
@@ -373,8 +390,8 @@ export function AdminPage() {
               }}
               className={`px-4 py-2 rounded-full micro-label border transition-colors ${
                 tab === t.id
-                  ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                  : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[#F0352A]'
+                  ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                  : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)]'
               }`}
             >
               {t.label}
@@ -436,14 +453,14 @@ export function AdminPage() {
                 type="checkbox"
                 checked={qpFeatured}
                 onChange={(e) => setQpFeatured(e.target.checked)}
-                className="accent-[#F0352A]"
+                className="accent-[var(--red)]"
               />
               <span>Feature in Achievement Deck</span>
             </label>
-            {qpError && <p className="text-xs text-[#F0352A]">{qpError}</p>}
+            {qpError && <p className="text-xs text-[var(--red)]">{qpError}</p>}
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-full bg-[#F0352A] text-white micro-label font-semibold"
+              className="px-6 py-2.5 rounded-full bg-[var(--red)] text-white micro-label font-semibold"
             >
               Publish Update
             </button>
@@ -451,8 +468,16 @@ export function AdminPage() {
         )}
 
         {tab === 'profile' && (
-          <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-4 max-w-2xl">
-            <h2 className="font-display text-2xl uppercase">Profile & Hero Copy</h2>
+          <div className="space-y-6">
+            <PortraitCutoutStudio
+              profile={profile}
+              activePortraitUrl={activePortraitUrl}
+              portraitOverride={portraitOverride}
+              onSave={savePortraitOverride}
+              onReset={resetPortraitOverride}
+            />
+            <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-4 max-w-2xl">
+              <h2 className="font-display text-2xl uppercase">Profile & Hero Copy</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
                 <span className="micro-label text-[var(--muted)]">Status Label</span>
@@ -493,10 +518,11 @@ export function AdminPage() {
             <button
               type="button"
               onClick={() => saveProfile(profDraft)}
-              className="px-6 py-2.5 rounded-full bg-[#F0352A] text-white micro-label font-semibold"
+              className="px-6 py-2.5 rounded-full bg-[var(--red)] text-white micro-label font-semibold"
             >
               Save Profile
             </button>
+          </div>
           </div>
         )}
 
@@ -523,7 +549,7 @@ export function AdminPage() {
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#F0352A] text-white micro-label"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[var(--red)] text-white micro-label"
               >
                 <Plus size={13} /> Add Project
               </button>
@@ -541,7 +567,7 @@ export function AdminPage() {
                       type="button"
                       onClick={() => saveProject({ ...p, pinned: !p.pinned })}
                       className={`px-3 py-1 rounded-full micro-label border ${
-                        p.pinned ? 'border-[#F0352A] text-[#F0352A]' : 'border-[var(--hairline)] text-[var(--muted)]'
+                        p.pinned ? 'border-[var(--red)] text-[var(--red)]' : 'border-[var(--hairline)] text-[var(--muted)]'
                       }`}
                     >
                       {p.pinned ? 'Pinned' : 'Pin'}
@@ -549,7 +575,7 @@ export function AdminPage() {
                     <button
                       type="button"
                       onClick={() => deleteProject(p.id)}
-                      className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                      className="p-2 text-[var(--muted)] hover:text-[var(--red)]"
                       aria-label={`Delete ${p.title}`}
                     >
                       <Trash2 size={14} />
@@ -566,7 +592,7 @@ export function AdminPage() {
             {updates.map((u) => (
               <div key={u.id} className="paper-card rounded-xl p-4 flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="micro-label text-[#F0352A]">
+                  <p className="micro-label text-[var(--red)]">
                     {u.category} · {formatDisplayDate(u.date)}
                   </p>
                   <p className="font-bold text-sm truncate">{u.title}</p>
@@ -574,7 +600,7 @@ export function AdminPage() {
                 <button
                   type="button"
                   onClick={() => deleteUpdate(u.id)}
-                  className="p-2 text-[var(--muted)] hover:text-[#F0352A] shrink-0"
+                  className="p-2 text-[var(--muted)] hover:text-[var(--red)] shrink-0"
                   aria-label={`Delete ${u.title}`}
                 >
                   <Trash2 size={14} />
@@ -604,7 +630,7 @@ export function AdminPage() {
                 <div
                   key={msg.id}
                   className={`paper-card rounded-xl p-5 space-y-2 ${
-                    !msg.read ? 'border-l-4 border-l-[#F0352A]' : ''
+                    !msg.read ? 'border-l-4 border-l-[var(--red)]' : ''
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,14 +644,14 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => toggleMessageRead(msg.id, !msg.read)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--hairline)] micro-label hover:border-[#F0352A]"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-[var(--hairline)] micro-label hover:border-[var(--red)]"
                       >
                         <CheckCircle2 size={12} /> {msg.read ? 'Read' : 'Mark read'}
                       </button>
                       <button
                         type="button"
                         onClick={() => deleteMessage(msg.id)}
-                        className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                        className="p-2 text-[var(--muted)] hover:text-[var(--red)]"
                         aria-label="Delete message"
                       >
                         <Trash2 size={14} />
@@ -654,6 +680,14 @@ export function AdminPage() {
             onExportExcel={handleExportExcel}
           />
         )}
+
+        {tab === 'settings' && (
+          <ThemeAndSettingsAdminTab
+            siteSettings={siteSettings}
+            onPreview={previewSiteSettings}
+            onSave={saveSiteSettings}
+          />
+        )}
       </div>
     </div>
   );
@@ -669,7 +703,7 @@ function SocialEditorCard({
   const [draft, setDraft] = useState(social);
   return (
     <div className="paper-card rounded-xl p-5 space-y-3">
-      <p className="micro-label text-[#F0352A]">{social.label}</p>
+      <p className="micro-label text-[var(--red)]">{social.label}</p>
       <input
         value={draft.handle}
         onChange={(e) => setDraft({ ...draft, handle: e.target.value, isPlaceholder: false })}
@@ -685,7 +719,7 @@ function SocialEditorCard({
       <button
         type="button"
         onClick={() => onSave(draft)}
-        className="px-4 py-1.5 rounded-full bg-[#141414] text-[#F7F5F0] micro-label hover:bg-[#F0352A]"
+        className="px-4 py-1.5 rounded-full bg-[#141414] text-[#F7F5F0] micro-label hover:bg-[var(--red)]"
       >
         Save {social.label}
       </button>
@@ -722,7 +756,7 @@ function ResumeDownloadsAdminTab({
           </div>
           <div className="paper-card rounded-xl p-4">
             <p className="micro-label text-[var(--muted)]">Top Purpose</p>
-            <p className="font-mono-code text-xs font-semibold text-[#F0352A] mt-2 truncate">
+            <p className="font-mono-code text-xs font-semibold text-[var(--red)] mt-2 truncate">
               {topPurpose}
             </p>
           </div>
@@ -730,7 +764,7 @@ function ResumeDownloadsAdminTab({
         <button
           type="button"
           onClick={onExportExcel}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[#F0352A] micro-label transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[var(--red)] micro-label transition-colors shrink-0"
         >
           <FileSpreadsheet size={14} /> Export Excel (.xlsx)
         </button>
@@ -746,11 +780,12 @@ function ResumeDownloadsAdminTab({
       ) : (
         <div className="paper-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[720px]">
+            <table className="w-full text-left border-collapse min-w-[820px]">
               <thead>
                 <tr className="border-b border-[var(--hairline)] bg-[var(--bg)]/60">
                   <th className="py-3 px-4 micro-label text-[var(--muted)]">Date</th>
                   <th className="py-3 px-4 micro-label text-[var(--muted)]">Email</th>
+                  <th className="py-3 px-4 micro-label text-[var(--muted)]">Verified</th>
                   <th className="py-3 px-4 micro-label text-[var(--muted)]">Name / Org</th>
                   <th className="py-3 px-4 micro-label text-[var(--muted)]">Purpose</th>
                   <th className="py-3 px-4 micro-label text-[var(--muted)]">Note</th>
@@ -768,9 +803,20 @@ function ResumeDownloadsAdminTab({
                       {r.createdAt ? new Date(r.createdAt).toLocaleString('en-IN') : '—'}
                     </td>
                     <td className="py-3 px-4 text-sm font-medium text-[var(--ink)]">{r.email}</td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {r.verified ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600/12 text-emerald-700 dark:text-emerald-400 font-mono-code text-[10px] uppercase tracking-[0.06em]">
+                          <CheckCircle2 size={11} /> Google
+                        </span>
+                      ) : (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full border border-[var(--hairline)] text-[var(--muted)] font-mono-code text-[10px] uppercase tracking-[0.06em]">
+                          Unverified
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 px-4 text-xs text-[var(--muted)]">{r.name || '—'}</td>
                     <td className="py-3 px-4">
-                      <span className="inline-block px-2.5 py-1 rounded-full bg-[#F0352A]/10 text-[#F0352A] font-mono-code text-[10px] uppercase tracking-[0.06em] whitespace-nowrap">
+                      <span className="inline-block px-2.5 py-1 rounded-full bg-[var(--red)]/10 text-[var(--red)] font-mono-code text-[10px] uppercase tracking-[0.06em] whitespace-nowrap">
                         {r.purpose}
                       </span>
                     </td>
@@ -784,7 +830,7 @@ function ResumeDownloadsAdminTab({
                       <button
                         type="button"
                         onClick={() => onDelete(r.id)}
-                        className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                        className="p-2 text-[var(--muted)] hover:text-[var(--red)]"
                         aria-label={`Delete download record for ${r.email}`}
                       >
                         <Trash2 size={14} />
@@ -838,7 +884,7 @@ function PortfolioViewersAdminTab({
         <button
           type="button"
           onClick={onExportExcel}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[#F0352A] micro-label transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#141414] text-[#F7F5F0] hover:bg-[var(--red)] micro-label transition-colors shrink-0"
         >
           <FileSpreadsheet size={14} /> Export Excel (.xlsx)
         </button>
@@ -889,7 +935,7 @@ function PortfolioViewersAdminTab({
                       <button
                         type="button"
                         onClick={() => onDelete(v.id)}
-                        className="p-2 text-[var(--muted)] hover:text-[#F0352A]"
+                        className="p-2 text-[var(--muted)] hover:text-[var(--red)]"
                         aria-label="Delete viewer entry"
                       >
                         <Trash2 size={14} />
@@ -903,5 +949,317 @@ function PortfolioViewersAdminTab({
         </div>
       )}
     </div>
+  );
+}
+
+function ThemeAndSettingsAdminTab({
+  siteSettings,
+  onPreview,
+  onSave,
+}: {
+  siteSettings: SiteSettings;
+  onPreview: (next: SiteSettings) => void;
+  onSave: (next: SiteSettings) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState<SiteSettings>(siteSettings);
+  const [saving, setSaving] = useState(false);
+
+  const updateDraft = (patch: Partial<SiteSettings>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    if (
+      isValidHexColor(next.accentColor) &&
+      isValidHexColor(next.lightBg) &&
+      isValidHexColor(next.darkBg)
+    ) {
+      onPreview(next);
+    }
+  };
+
+  const applyPreset = (presetId: string) => {
+    const preset = THEME_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    updateDraft({
+      themePreset: preset.id,
+      accentColor: preset.accentColor,
+      lightBg: preset.lightBg,
+      darkBg: preset.darkBg,
+    });
+  };
+
+  const handleSave = async () => {
+    if (
+      !isValidHexColor(draft.accentColor) ||
+      !isValidHexColor(draft.lightBg) ||
+      !isValidHexColor(draft.darkBg)
+    ) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(draft);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = () => {
+    updateDraft({ ...DEFAULT_SITE_SETTINGS });
+  };
+
+  const hexInvalid =
+    !isValidHexColor(draft.accentColor) ||
+    !isValidHexColor(draft.lightBg) ||
+    !isValidHexColor(draft.darkBg);
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      {/* Firebase Email Verification Policy */}
+      <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-[var(--red)] micro-label">
+              <ShieldCheck size={14} /> Firebase Security Control
+            </div>
+            <h2 className="font-display text-2xl uppercase text-[var(--ink)]">
+              Email Verification for Resume Downloads
+            </h2>
+            <p className="text-xs text-[var(--muted)] max-w-xl">
+              When enabled, visitors must verify their real email address using Firebase Google
+              Sign-In before unlocking your resume PDF. Enforced directly in Firestore security rules.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.requireEmailVerification}
+            onClick={() =>
+              updateDraft({ requireEmailVerification: !draft.requireEmailVerification })
+            }
+            className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+              draft.requireEmailVerification
+                ? 'bg-[var(--red)] border-[var(--red)]'
+                : 'bg-[var(--hairline)] border-[var(--hairline)]'
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${
+                draft.requireEmailVerification ? 'translate-x-7' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--bg)]/70 px-4 py-3 text-xs text-[var(--muted)] flex items-center justify-between gap-3">
+          <span>
+            Status:{' '}
+            <strong className={draft.requireEmailVerification ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--ink)]'}>
+              {draft.requireEmailVerification ? 'REQUIRED (Verified via Google Auth)' : 'OPTIONAL (Visitors can submit unverified)'}
+            </strong>
+          </span>
+          <span className="font-mono-code text-[10px] uppercase">Enforced server-side</span>
+        </div>
+      </div>
+
+      {/* Color Theme Studio */}
+      <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-[var(--red)] micro-label">
+              <Palette size={14} /> Live Theme Studio
+            </div>
+            <h2 className="font-display text-2xl uppercase text-[var(--ink)]">
+              Portfolio Color Theme
+            </h2>
+            <p className="text-xs text-[var(--muted)]">
+              Changes preview instantaneously across buttons, rules, cursor aura, heatmap, and
+              footer canvas. Click Save to publish for all visitors.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[var(--hairline)] micro-label text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--red)] transition-colors shrink-0"
+          >
+            <RotateCcw size={12} /> Reset Default
+          </button>
+        </div>
+
+        {/* Presets Grid */}
+        <div className="space-y-2.5">
+          <p className="micro-label text-[var(--muted)]">Editorial Presets</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {THEME_PRESETS.map((preset) => {
+              const active = draft.themePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyPreset(preset.id)}
+                  className={`text-left rounded-xl p-4 border transition-all ${
+                    active
+                      ? 'border-[var(--red)] ring-2 ring-[var(--red)]/25 bg-[var(--bg)]'
+                      : 'border-[var(--hairline)] hover:border-[var(--ink)]/40 bg-[var(--bg)]/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span
+                      className="w-5 h-5 rounded-full border border-black/10"
+                      style={{ backgroundColor: preset.accentColor }}
+                    />
+                    <span
+                      className="w-5 h-5 rounded-full border border-black/15"
+                      style={{ backgroundColor: preset.lightBg }}
+                    />
+                    <span
+                      className="w-5 h-5 rounded-full border border-white/20"
+                      style={{ backgroundColor: preset.darkBg }}
+                    />
+                    {active && (
+                      <span className="ml-auto font-mono-code text-[10px] uppercase text-[var(--red)] font-semibold">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-bold text-sm text-[var(--ink)]">{preset.name}</p>
+                  <p className="text-[11px] text-[var(--muted)] mt-0.5 leading-snug">
+                    {preset.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Custom Color Pickers */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[var(--hairline)]">
+          <ColorPickerField
+            label="Primary Accent"
+            value={draft.accentColor}
+            onChange={(val) => updateDraft({ accentColor: val, themePreset: 'custom' })}
+          />
+          <ColorPickerField
+            label="Light Surface"
+            value={draft.lightBg}
+            onChange={(val) => updateDraft({ lightBg: val, themePreset: 'custom' })}
+          />
+          <ColorPickerField
+            label="Dark Surface"
+            value={draft.darkBg}
+            onChange={(val) => updateDraft({ darkBg: val, themePreset: 'custom' })}
+          />
+        </div>
+
+        {/* Default Mode */}
+        <div className="space-y-2.5 pt-2 border-t border-[var(--hairline)]">
+          <p className="micro-label text-[var(--muted)]">Default Visitor Mode</p>
+          <div className="flex flex-wrap gap-2">
+            {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => updateDraft({ defaultMode: mode })}
+                className={`px-4 py-2 rounded-full micro-label border transition-colors ${
+                  draft.defaultMode === mode
+                    ? 'bg-[#141414] text-[#F7F5F0] border-[#141414] dark:bg-[#F7F5F0] dark:text-[#141414]'
+                    : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)]'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Live Mini Preview */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div
+            className="rounded-xl p-5 border border-black/10 space-y-2"
+            style={{ backgroundColor: isValidHexColor(draft.lightBg) ? draft.lightBg : '#F7F5F0' }}
+          >
+            <p className="font-mono-code text-[10px] uppercase tracking-[0.12em] text-[#8A8A85]">
+              Light Preview
+            </p>
+            <p
+              className="font-display text-2xl uppercase leading-none"
+              style={{ color: isValidHexColor(draft.accentColor) ? draft.accentColor : '#F0352A' }}
+            >
+              Tulasiram
+            </p>
+            <p className="font-display text-xl uppercase leading-none text-[#141414]">Cheedella</p>
+          </div>
+          <div
+            className="rounded-xl p-5 border border-white/10 space-y-2"
+            style={{ backgroundColor: isValidHexColor(draft.darkBg) ? draft.darkBg : '#0F0F0F' }}
+          >
+            <p className="font-mono-code text-[10px] uppercase tracking-[0.12em] text-neutral-400">
+              Dark Preview
+            </p>
+            <p
+              className="font-display text-2xl uppercase leading-none"
+              style={{ color: isValidHexColor(draft.accentColor) ? draft.accentColor : '#F0352A' }}
+            >
+              Tulasiram
+            </p>
+            <p className="font-display text-xl uppercase leading-none text-[#F7F5F0]">Cheedella</p>
+          </div>
+        </div>
+
+        {hexInvalid && (
+          <p className="text-xs text-[var(--red)]">
+            Please enter valid 6-digit hex colors (for example, #F0352A).
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <p className="text-[11px] text-[var(--muted)] font-mono-code">
+            {siteSettings.updatedAt
+              ? `Last saved: ${new Date(siteSettings.updatedAt).toLocaleString('en-IN')}`
+              : 'Using default Signal Red palette'}
+          </p>
+          <button
+            type="button"
+            disabled={saving || hexInvalid}
+            onClick={handleSave}
+            className="px-6 py-2.5 rounded-full bg-[var(--red)] text-white micro-label font-semibold disabled:opacity-50 hover:bg-[var(--red-dark)] transition-colors"
+          >
+            {saving ? 'Saving…' : 'Save Settings to Cloud'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ColorPickerField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const valid = isValidHexColor(value);
+  return (
+    <label className="space-y-1.5 block">
+      <span className="micro-label text-[var(--muted)]">{label}</span>
+      <div className="flex items-center gap-2 rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-2.5 py-1.5">
+        <input
+          type="color"
+          value={valid ? value : '#F0352A'}
+          onChange={(e) => onChange(e.target.value.toUpperCase())}
+          className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent p-0"
+          aria-label={label}
+        />
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim().toUpperCase())}
+          placeholder="#F0352A"
+          maxLength={7}
+          className="w-full bg-transparent font-mono-code text-xs uppercase text-[var(--ink)] outline-none"
+        />
+      </div>
+    </label>
   );
 }

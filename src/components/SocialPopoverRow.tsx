@@ -11,10 +11,10 @@ interface SocialPopoverRowProps {
 
 const HEATMAP_COLORS = [
   'rgba(20, 20, 20, 0.08)',
-  'rgba(240, 53, 42, 0.28)',
-  'rgba(240, 53, 42, 0.52)',
-  'rgba(240, 53, 42, 0.78)',
-  '#F0352A',
+  'rgba(var(--red-rgb), 0.28)',
+  'rgba(var(--red-rgb), 0.52)',
+  'rgba(var(--red-rgb), 0.78)',
+  'var(--red)',
 ];
 
 function getIcon(platform: SocialLink['platform']) {
@@ -34,7 +34,7 @@ function getIcon(platform: SocialLink['platform']) {
 }
 
 export function SocialPopoverRow({ variant = 'light', compact = false }: SocialPopoverRowProps) {
-  const { profile, socials, showToast } = usePortfolio();
+  const { profile, activePortraitUrl, socials, showToast } = usePortfolio();
   const [copied, setCopied] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [hoveredCell, setHoveredCell] = useState<ContributionDay | null>(null);
@@ -83,10 +83,10 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
           compact ? 'px-3.5 py-2' : 'px-4 py-2.5'
         } ${
           copied
-            ? 'bg-[#F0352A] text-white'
+            ? 'bg-[var(--red)] text-white'
             : isDark
-              ? 'bg-[#F7F5F0] text-[#141414] hover:bg-[#F0352A] hover:text-white'
-              : 'bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] hover:bg-[#F0352A] hover:text-white'
+              ? 'bg-[#F7F5F0] text-[#141414] hover:bg-[var(--red)] hover:text-white'
+              : 'bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] hover:bg-[var(--red)] hover:text-white'
         }`}
       >
         {copied ? <Check size={13} /> : <Copy size={13} />}
@@ -115,10 +115,10 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                 onClick={() => setActiveId((prev) => (prev === item.id ? null : item.id))}
                 className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all duration-200 ${
                   isOpen
-                    ? 'border-[#F0352A] bg-[#F0352A] text-white scale-105'
+                    ? 'border-[var(--red)] bg-[var(--red)] text-white scale-105'
                     : isDark
-                      ? 'border-white/20 text-[#F7F5F0] hover:border-[#F0352A]'
-                      : 'border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#F0352A]'
+                      ? 'border-white/20 text-[#F7F5F0] hover:border-[var(--red)]'
+                      : 'border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--red)]'
                 } ${isDimmed ? 'opacity-40' : 'opacity-100'}`}
               >
                 <Icon size={15} />
@@ -141,7 +141,7 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                       <div className="flex items-center gap-2.5 min-w-0">
                         {item.platform === 'linkedin' || item.platform === 'github' ? (
                           <img
-                            src={profile.portraitUrl}
+                            src={activePortraitUrl}
                             alt={profile.firstName}
                             className="w-9 h-9 rounded-full object-cover object-top border border-[#E4E1DA] bg-white shrink-0"
                           />
@@ -154,7 +154,7 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                           <div className="flex items-center gap-1.5">
                             <p className="text-xs font-bold tracking-tight truncate">{item.label}</p>
                             {item.platform === 'linkedin' && (
-                              <span className="w-2 h-2 rounded-full bg-[#F0352A]" title="Open to work" />
+                              <span className="w-2 h-2 rounded-full bg-[var(--red)]" title="Open to work" />
                             )}
                           </div>
                           <p className="font-mono-code text-[10px] text-[#6C6C66] truncate">{item.handle}</p>
@@ -164,7 +164,7 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                         href={item.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono-code text-[10px] uppercase tracking-wider text-[#F0352A] hover:underline shrink-0"
+                        className="inline-flex items-center gap-1 font-mono-code text-[10px] uppercase tracking-wider text-[var(--red)] hover:underline shrink-0"
                       >
                         Open
                         <ExternalLink size={11} />
@@ -211,7 +211,7 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                       <div className="space-y-2">
                         <p className="text-[11px] leading-snug text-[#141414]/85">{item.bio}</p>
                         <p className="font-mono-code text-[10px] text-[#6C6C66]">
-                          <span className="text-[#F0352A] font-semibold">Open to work</span> · {item.statSecondary}
+                          <span className="text-[var(--red)] font-semibold">Open to work</span> · {item.statSecondary}
                         </p>
                         {item.skills && (
                           <div className="flex flex-wrap gap-1 pt-0.5">
@@ -228,7 +228,7 @@ export function SocialPopoverRow({ variant = 'light', compact = false }: SocialP
                       </div>
                     ) : item.platform === 'x' ? (
                       <div className="space-y-1.5">
-                        <p className="micro-label text-[#F0352A]">{item.statPrimary}</p>
+                        <p className="micro-label text-[var(--red)]">{item.statPrimary}</p>
                         <p className="text-[11px] leading-relaxed text-[#141414]/85">
                           {item.latestPost || item.bio}
                         </p>

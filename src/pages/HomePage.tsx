@@ -12,7 +12,16 @@ import {
 } from '../utils/portfolioLogic';
 
 export function HomePage() {
-  const { profile, projects, updates, roadmapNodes, roadmapMeta, navigate } = usePortfolio();
+  const {
+    profile,
+    activePortraitUrl,
+    portraitOverride,
+    projects,
+    updates,
+    roadmapNodes,
+    roadmapMeta,
+    navigate,
+  } = usePortfolio();
 
   // Pinned projects for top-right auto-cycling Featured Project card
   const pinnedProjects = useMemo(
@@ -180,18 +189,18 @@ export function HomePage() {
           {/* Top-left Status Line */}
           <div className="relative z-30 flex items-center justify-between gap-4 mb-6 lg:mb-2">
             <div className="inline-flex items-center gap-2.5 micro-label text-[var(--muted)]">
-              <span className="w-2 h-2 rounded-full bg-[#F0352A]" />
+              <span className="w-2 h-2 rounded-full bg-[var(--red)]" />
               <span>
                 {profile.statusLabel.split('/').map((part, idx) => (
                   <span key={part}>
-                    {idx > 0 && <span className="text-[#F0352A] mx-1.5">/</span>}
+                    {idx > 0 && <span className="text-[var(--red)] mx-1.5">/</span>}
                     {part.trim()}
                   </span>
                 ))}
               </span>
             </div>
             <p className="hidden sm:block micro-label text-[var(--muted)]">
-              {profile.university} <span className="text-[#F0352A]">/</span> 9.6 GPA
+              {profile.university} <span className="text-[var(--red)]">/</span> 9.6 GPA
             </p>
           </div>
 
@@ -238,7 +247,7 @@ export function HomePage() {
               <p className="micro-label text-[var(--ink)]">
                 {profile.eyebrow.map((seg, i) => (
                   <span key={seg}>
-                    {i > 0 && <span className="text-[#F0352A] mx-1.5">/</span>}
+                    {i > 0 && <span className="text-[var(--red)] mx-1.5">/</span>}
                     {seg}
                   </span>
                 ))}
@@ -263,24 +272,24 @@ export function HomePage() {
                   href="https://github.com/sriram9540"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#F0352A] transition-colors"
+                  className="hover:text-[var(--red)] transition-colors"
                 >
                   GitHub
                 </a>
-                <span className="text-[#F0352A]">/</span>
+                <span className="text-[var(--red)]">/</span>
                 <a
                   href="https://linkedin.com/in/tulasiram-cheedella-29746638b"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-[#F0352A] transition-colors"
+                  className="hover:text-[var(--red)] transition-colors"
                 >
                   LinkedIn
                 </a>
-                <span className="text-[#F0352A]">/</span>
+                <span className="text-[var(--red)]">/</span>
                 <button
                   type="button"
                   onClick={() => navigate('/about')}
-                  className="hover:text-[#F0352A] transition-colors"
+                  className="hover:text-[var(--red)] transition-colors"
                 >
                   Resume
                 </button>
@@ -294,9 +303,14 @@ export function HomePage() {
                 className="relative w-[290px] sm:w-[370px] lg:w-[440px] xl:w-[500px] aspect-[3/4] flex items-end justify-center will-change-transform hero-portrait-entrance"
               >
                 <img
-                  src={profile.portraitUrl}
+                  src={activePortraitUrl}
                   alt="Tulasiram Cheedella portrait"
-                  className="w-full h-full object-contain object-bottom scale-[1.04] drop-shadow-[0_22px_38px_rgba(0,0,0,0.22)]"
+                  className="w-full h-full object-contain object-bottom drop-shadow-[0_22px_38px_rgba(0,0,0,0.22)]"
+                  style={{
+                    transform: `translate3d(0, ${portraitOverride?.offsetY ?? 0}px, 0) scale(${
+                      portraitOverride?.scale ?? 1.04
+                    })`,
+                  }}
                 />
               </div>
             </div>
@@ -316,7 +330,7 @@ export function HomePage() {
                       <button
                         type="button"
                         onClick={() => setCarouselPaused((p) => !p)}
-                        className="text-[var(--muted)] hover:text-[#F0352A] p-0.5"
+                        className="text-[var(--muted)] hover:text-[var(--red)] p-0.5"
                         aria-label={carouselPaused ? 'Play rotation' : 'Pause rotation'}
                       >
                         {carouselPaused ? <Play size={11} /> : <Pause size={11} />}
@@ -358,7 +372,7 @@ export function HomePage() {
                           type="button"
                           onClick={() => navigate(`/projects/${activeProject.slug}`)}
                           aria-label={`Open ${activeProject.title} case study`}
-                          className="w-7 h-7 rounded-full bg-[#F0352A] text-white flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
+                          className="w-7 h-7 rounded-full bg-[var(--red)] text-white flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
                         >
                           <ArrowUpRight size={13} />
                         </button>
@@ -375,7 +389,7 @@ export function HomePage() {
                         onClick={() => setFeaturedIdx(idx)}
                         aria-label={`Show project ${p.title}`}
                         className={`h-1 rounded-full transition-all duration-300 ${
-                          idx === featuredIdx ? 'w-6 bg-[#F0352A]' : 'w-2 bg-[var(--hairline)]'
+                          idx === featuredIdx ? 'w-6 bg-[var(--red)]' : 'w-2 bg-[var(--hairline)]'
                         }`}
                       />
                     ))}
@@ -395,7 +409,7 @@ export function HomePage() {
                       <svg viewBox="0 0 220 110" className="w-44 h-24 mb-2" aria-hidden="true">
                         <rect x="4" y="4" width="212" height="102" rx="6" fill="#F7F5F0" stroke="#D8D4CA" strokeWidth="2" />
                         <path d="M4 4 L110 64 L216 4" fill="#E4E1DA" stroke="#D8D4CA" strokeWidth="2" />
-                        <circle cx="110" cy="60" r="18" fill="#F0352A" />
+                        <circle cx="110" cy="60" r="18" fill="var(--red)" />
                         <text
                           x="110"
                           y="65"
@@ -420,7 +434,7 @@ export function HomePage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="micro-label text-[var(--muted)] mb-1">
-                            Today’s Log <span className="text-[#F0352A]">/</span> {activeLog.category}
+                            Today’s Log <span className="text-[var(--red)]">/</span> {activeLog.category}
                           </p>
                           <p className="font-mono-code text-[10px] text-[var(--muted)]">
                             {formatDisplayDate(activeLog.date)}
@@ -431,7 +445,7 @@ export function HomePage() {
                         <button
                           type="button"
                           onClick={handleSealAndSend}
-                          className="group w-14 h-14 rounded-full border-2 border-[#F0352A] text-[#F0352A] flex flex-col items-center justify-center shrink-0 hover:bg-[#F0352A] hover:text-white transition-all duration-200 -rotate-12 hover:rotate-0"
+                          className="group w-14 h-14 rounded-full border-2 border-[var(--red)] text-[var(--red)] flex flex-col items-center justify-center shrink-0 hover:bg-[var(--red)] hover:text-white transition-all duration-200 -rotate-12 hover:rotate-0"
                           aria-label="Seal and cycle to next log entry"
                         >
                           <span className="font-mono-code text-[8px] font-semibold leading-tight uppercase tracking-wider text-center">
@@ -443,7 +457,7 @@ export function HomePage() {
                       <div className="my-3 font-mono-code text-[12.5px] leading-relaxed text-[var(--ink)] min-h-[68px]">
                         <span>{fullLogText.slice(0, typedLen)}</span>
                         <span
-                          className="inline-block w-[7px] h-[14px] bg-[#F0352A] ml-0.5 align-middle caret-blink"
+                          className="inline-block w-[7px] h-[14px] bg-[var(--red)] ml-0.5 align-middle caret-blink"
                           aria-hidden="true"
                         />
                       </div>
@@ -456,7 +470,7 @@ export function HomePage() {
                         <button
                           type="button"
                           onClick={() => navigate(`/updates/${activeLog.slug}`)}
-                          className="micro-label text-[#F0352A] hover:underline"
+                          className="micro-label text-[var(--red)] hover:underline"
                         >
                           Read full →
                         </button>
@@ -474,7 +488,7 @@ export function HomePage() {
       <section className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-8">
           <div className="lg:col-span-7">
-            <p className="micro-label text-[#F0352A] mb-2">
+            <p className="micro-label text-[var(--red)] mb-2">
               Live Progress <span className="text-[var(--muted)]">/</span> 2025 → 2029
             </p>
             <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl uppercase tracking-[-0.04em] text-[var(--ink)]">
@@ -485,10 +499,10 @@ export function HomePage() {
             <button
               type="button"
               onClick={() => navigate('/roadmap')}
-              className="group inline-flex items-center gap-3 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] pl-5 pr-1.5 py-1.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+              className="group inline-flex items-center gap-3 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] pl-5 pr-1.5 py-1.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
             >
               <span>Open Full Dashboard</span>
-              <span className="w-8 h-8 rounded-full bg-[#F0352A] text-white flex items-center justify-center group-hover:rotate-12 transition-transform">
+              <span className="w-8 h-8 rounded-full bg-[var(--red)] text-white flex items-center justify-center group-hover:rotate-12 transition-transform">
                 <Compass size={15} />
               </span>
             </button>
@@ -498,7 +512,7 @@ export function HomePage() {
         <button
           type="button"
           onClick={() => navigate('/roadmap')}
-          className="group w-full text-left rounded-[28px] bg-[#0F0F0F] text-[#F7F5F0] border border-white/10 p-6 sm:p-9 overflow-hidden relative shadow-2xl hover:border-[#F0352A]/60 transition-colors"
+          className="group w-full text-left rounded-[28px] bg-[#0F0F0F] text-[#F7F5F0] border border-white/10 p-6 sm:p-9 overflow-hidden relative shadow-2xl hover:border-[var(--red)]/60 transition-colors"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-4 space-y-4">
@@ -508,7 +522,7 @@ export function HomePage() {
               </p>
               <div className="flex items-center gap-4">
                 <div>
-                  <p className="font-display text-4xl text-[#F0352A]">{overallProgress}%</p>
+                  <p className="font-display text-4xl text-[var(--red)]">{overallProgress}%</p>
                   <p className="micro-label text-[#8A8A85]">Overall Journey</p>
                 </div>
                 <div className="h-10 w-[1px] bg-white/15" />
@@ -531,7 +545,7 @@ export function HomePage() {
                 <path
                   d={miniPath}
                   fill="none"
-                  stroke="#F0352A"
+                  stroke="var(--red)"
                   strokeWidth="3.5"
                   opacity="0.8"
                   strokeLinecap="round"
@@ -544,12 +558,12 @@ export function HomePage() {
                     r={n.id === roadmapMeta.currentNodeId ? 9 : 5.5}
                     fill={
                       n.status === 'done'
-                        ? '#F0352A'
+                        ? 'var(--red)'
                         : n.status === 'in_progress'
                           ? '#F7F5F0'
                           : '#262626'
                     }
-                    stroke={n.status === 'upcoming' ? 'rgba(247,245,240,0.35)' : '#F0352A'}
+                    stroke={n.status === 'upcoming' ? 'rgba(247,245,240,0.35)' : 'var(--red)'}
                     strokeWidth="2.5"
                   />
                 ))}
@@ -557,7 +571,7 @@ export function HomePage() {
                   cx={roadmapMeta.markerX}
                   cy={Math.min(350, roadmapMeta.markerY)}
                   r="14"
-                  fill="#F0352A"
+                  fill="var(--red)"
                   opacity="0.3"
                   className="pulse-ring"
                 />
@@ -571,7 +585,7 @@ export function HomePage() {
       <section className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-10 lg:py-16">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <p className="micro-label text-[#F0352A] mb-2">
+            <p className="micro-label text-[var(--red)] mb-2">
               Milestones <span className="text-[var(--muted)]">/</span> Verified Highlights
             </p>
             <h2 className="font-display text-4xl sm:text-5xl uppercase tracking-[-0.04em] text-[var(--ink)]">
@@ -581,7 +595,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => navigate('/updates')}
-            className="micro-label text-[var(--ink)] hover:text-[#F0352A] underline underline-offset-4 self-start sm:self-auto"
+            className="micro-label text-[var(--ink)] hover:text-[var(--red)] underline underline-offset-4 self-start sm:self-auto"
           >
             View all updates →
           </button>
@@ -593,7 +607,7 @@ export function HomePage() {
       {/* ================= RESUME DOWNLOAD PACK ================= */}
       <section className="max-w-[1100px] mx-auto px-5 sm:px-8 lg:px-10 py-16 lg:py-24">
         <div className="text-center mb-10">
-          <p className="micro-label text-[#F0352A] mb-2">Download CV</p>
+          <p className="micro-label text-[var(--red)] mb-2">Download CV</p>
           <h2 className="font-display text-3xl sm:text-5xl uppercase tracking-[-0.04em] text-[var(--ink)]">
             Take the full resume.
           </h2>

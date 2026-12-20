@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, Lock, RotateCcw, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowDownToLine, CheckCircle2, Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ResumeDownloadPurpose } from '../types';
 import { RESUME_PURPOSES, validateResumeDownloadForm } from '../utils/portfolioLogic';
@@ -7,8 +8,19 @@ import { RESUME_PURPOSES, validateResumeDownloadForm } from '../utils/portfolioL
 type PackState = 'idle' | 'downloading' | 'done';
 
 export function ResumeDownloadPack() {
-  const { profile, education, skills, experience, currentPath, recordResumeDownload, showToast } =
-    usePortfolio();
+  const {
+    profile,
+    education,
+    skills,
+    experience,
+    currentPath,
+    siteSettings,
+    user,
+    verifyVisitorWithGoogle,
+    signOutVisitor,
+    recordResumeDownload,
+    showToast,
+  } = usePortfolio();
   const [packState, setPackState] = useState<PackState>('idle');
   const [hovered, setHovered] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -22,7 +34,11 @@ export function ResumeDownloadPack() {
   const [note, setNote] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const verifiedUser = user && user.emailVerified && user.email ? user : null;
+  const verificationRequired = siteSettings.requireEmailVerification;
 
   useEffect(() => {
     return () => {
@@ -37,11 +53,26 @@ export function ResumeDownloadPack() {
         setGateOpen(false);
       }
     };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
+    }
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.paddingRight = prevBodyPaddingRight;
       window.removeEventListener('keydown', onKey);
     };
   }, [gateOpen, submitting]);
@@ -100,9 +131,29 @@ export function ResumeDownloadPack() {
     setGateOpen(true);
   };
 
+  const handleVerifyGoogle = async () => {
+    setVerifying(true);
+    setSubmitError('');
+    try {
+      const authed = await verifyVisitorWithGoogle();
+      if (authed?.email) {
+        setEmail(authed.email);
+        if (!name.trim() && authed.displayName) setName(authed.displayName);
+        setFormErrors((prev) => ({ ...prev, email: '' }));
+      }
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   const handleGateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const validation = validateResumeDownloadForm({ email, name, purpose, note });
+    const effectiveEmail = verifiedUser?.email || email;
+    if (verificationRequired && !verifiedUser) {
+      setFormErrors({ email: 'Please verify your email with Firebase (Google) before downloading.' });
+      return;
+    }
+    const validation = validateResumeDownloadForm({ email: effectiveEmail, name, purpose, note });
     if (!validation.valid) {
       setFormErrors(validation.errors);
       return;
@@ -112,19 +163,21 @@ export function ResumeDownloadPack() {
     setSubmitting(true);
     try {
       await recordResumeDownload({
-        email,
-        name,
+        email: effectiveEmail,
+        name: name || verifiedUser?.displayName || '',
         purpose,
         note,
         sourcePage: currentPath || '/',
       });
       setGateOpen(false);
-      setEmail('');
-      setName('');
       setNote('');
       startPackAnimationAndDownload();
     } catch {
-      setSubmitError('Could not save your details right now. Please try again in a moment.');
+      setSubmitError(
+        verificationRequired
+          ? 'Could not verify and save your request. Please make sure your Google email is verified and try again.'
+          : 'Could not save your details right now. Please try again in a moment.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -142,7 +195,7 @@ export function ResumeDownloadPack() {
         {/* Subtle architectural corner marks */}
         <div className="flex items-center justify-between mb-6">
           <span className="micro-label text-[#8A8A85]">
-            Curriculum Vitae <span className="text-[#F0352A]">/</span> Official Pack
+            Curriculum Vitae <span className="text-[var(--red)]">/</span> Official Pack
           </span>
           <span className="micro-label text-[#F7F5F0]/60">PDF · {profile.resumePageCount} Pages</span>
         </div>
@@ -178,7 +231,7 @@ export function ResumeDownloadPack() {
               strokeWidth="2.5"
               strokeLinecap="round"
             />
-            <rect x="8" y="20" width="32" height="24" rx="4" fill="#F0352A" stroke="#0F0F0F" strokeWidth="2" />
+            <rect x="8" y="20" width="32" height="24" rx="4" fill="var(--red)" stroke="#0F0F0F" strokeWidth="2" />
             <rect x="13" y="26" width="22" height="4" rx="2" fill="#0F0F0F" opacity="0.25" />
           </svg>
 
@@ -195,7 +248,7 @@ export function ResumeDownloadPack() {
               transitionTimingFunction: 'cubic-bezier(.22,1,.36,1)',
             }}
           >
-            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[#F0352A] mb-1">
+            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[var(--red)] mb-1">
               Page 02 / Experience
             </p>
             <div className="h-[1px] bg-[#141414]/15 mb-2" />
@@ -209,7 +262,7 @@ export function ResumeDownloadPack() {
                 </div>
               ))}
             </div>
-            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[#F0352A] mt-3 mb-1">
+            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[var(--red)] mt-3 mb-1">
               Core Skills
             </p>
             <div className="flex flex-wrap gap-1">
@@ -243,7 +296,7 @@ export function ResumeDownloadPack() {
             <p className="font-display text-[12px] uppercase tracking-tight leading-none">
               {profile.firstName}
             </p>
-            <p className="font-display text-[12px] uppercase tracking-tight leading-none text-[#F0352A] mb-1">
+            <p className="font-display text-[12px] uppercase tracking-tight leading-none text-[var(--red)] mb-1">
               {profile.lastName}
             </p>
             <p className="font-mono-code text-[6.5px] text-[#6C6C66] mb-2">
@@ -253,7 +306,7 @@ export function ResumeDownloadPack() {
             <p className="text-[7px] leading-snug text-[#141414]/80 line-clamp-4 mb-2.5">
               {profile.shortBio}
             </p>
-            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[#F0352A] mb-1">
+            <p className="font-mono-code text-[7px] uppercase tracking-widest text-[var(--red)] mb-1">
               Education
             </p>
             <div className="space-y-1.5">
@@ -270,7 +323,7 @@ export function ResumeDownloadPack() {
               <span className="font-mono-code text-[6px] text-[#6C6C66]">
                 01 / {profile.resumePageCount}
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F0352A]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)]" />
             </div>
           </div>
         </div>
@@ -295,7 +348,7 @@ export function ResumeDownloadPack() {
             {/* Red progress fill left -> right */}
             {packState === 'downloading' && (
               <span
-                className="absolute inset-y-0 left-0 bg-[#F0352A] transition-[width] duration-75"
+                className="absolute inset-y-0 left-0 bg-[var(--red)] transition-[width] duration-75"
                 style={{ width: `${progress}%` }}
                 aria-hidden="true"
               />
@@ -324,28 +377,30 @@ export function ResumeDownloadPack() {
       </div>
 
       {/* Editorial Resume Access Gate Modal */}
-      {gateOpen && (
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-[#0F0F0F]/75 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="resume-gate-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !submitting) setGateOpen(false);
-          }}
-        >
-          <div className="relative w-full max-w-lg rounded-[24px] bg-[var(--surface,#F7F5F0)] text-[var(--ink,#141414)] border border-[var(--hairline,#E4E1DA)] shadow-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+      {gateOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6 bg-[#0F0F0F]/75 backdrop-blur-sm overscroll-contain overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resume-gate-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !submitting) setGateOpen(false);
+            }}
+          >
+          <div className="relative w-full max-w-lg rounded-[24px] bg-[var(--surface,#F7F5F0)] text-[var(--ink,#141414)] border border-[var(--hairline,#E4E1DA)] shadow-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto overscroll-contain">
             <button
               type="button"
               onClick={() => !submitting && setGateOpen(false)}
               aria-label="Close download form"
-              className="absolute top-5 right-5 w-9 h-9 rounded-full border border-[var(--hairline,#E4E1DA)] flex items-center justify-center text-[var(--muted)] hover:border-[#F0352A] hover:text-[#F0352A] transition-colors"
+              className="absolute top-5 right-5 w-9 h-9 rounded-full border border-[var(--hairline,#E4E1DA)] flex items-center justify-center text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--red)] transition-colors"
             >
               <X size={16} />
             </button>
 
             <div className="space-y-2 mb-6 pr-10">
-              <p className="micro-label text-[#F0352A] inline-flex items-center gap-1.5">
+              <p className="micro-label text-[var(--red)] inline-flex items-center gap-1.5">
                 <Lock size={11} />
                 <span>Resume Request</span>
                 <span className="text-[var(--muted)]">/</span>
@@ -357,7 +412,7 @@ export function ResumeDownloadPack() {
               >
                 Before you download
               </h2>
-              <div className="w-10 h-[3px] bg-[#F0352A]" />
+              <div className="w-10 h-[3px] bg-[var(--red)]" />
               <p className="text-sm text-[var(--muted)] pt-1">
                 Share your email and how you plan to use this CV. Your PDF packs and downloads right
                 away.
@@ -365,32 +420,91 @@ export function ResumeDownloadPack() {
             </div>
 
             <form onSubmit={handleGateSubmit} noValidate className="space-y-4">
-              {/* Email */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="resume-gate-email"
-                  className="micro-label text-[var(--ink)] block"
-                >
-                  Work or Personal Email <span className="text-[#F0352A]">*</span>
-                </label>
-                <input
-                  id="resume-gate-email"
-                  type="email"
-                  required
-                  autoFocus
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (formErrors.email) {
-                      setFormErrors((prev) => ({ ...prev, email: '' }));
-                    }
-                  }}
-                  className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[#F0352A] transition-colors"
-                />
+              {/* Email + Firebase Verification */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="resume-gate-email"
+                    className="micro-label text-[var(--ink)] block"
+                  >
+                    {verificationRequired ? 'Verified Email (Firebase)' : 'Work or Personal Email'}{' '}
+                    <span className="text-[var(--red)]">*</span>
+                  </label>
+                  {verificationRequired && (
+                    <span className="font-mono-code text-[10px] uppercase tracking-[0.08em] text-[var(--red)]">
+                      Required
+                    </span>
+                  )}
+                </div>
+
+                {verifiedUser ? (
+                  <div className="rounded-xl border border-emerald-600/35 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--ink)] truncate">
+                          {verifiedUser.email}
+                        </p>
+                        <p className="font-mono-code text-[10px] uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+                          Verified via Firebase Google Auth
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        signOutVisitor().catch(() => {});
+                        setEmail('');
+                      }}
+                      className="font-mono-code text-[10px] uppercase tracking-[0.08em] text-[var(--muted)] hover:text-[var(--red)] shrink-0"
+                    >
+                      Switch
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {!verificationRequired && (
+                      <input
+                        id="resume-gate-email"
+                        type="email"
+                        required
+                        autoFocus
+                        autoComplete="email"
+                        placeholder="you@company.com"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (formErrors.email) {
+                            setFormErrors((prev) => ({ ...prev, email: '' }));
+                          }
+                        }}
+                        className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[var(--red)] transition-colors"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      disabled={verifying}
+                      onClick={handleVerifyGoogle}
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-mono-code text-xs uppercase tracking-[0.08em] transition-colors disabled:opacity-60 ${
+                        verificationRequired
+                          ? 'bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] hover:bg-[var(--red)] hover:text-white'
+                          : 'border border-[var(--hairline)] bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--red)]'
+                      }`}
+                    >
+                      <ShieldCheck size={14} />
+                      <span>
+                        {verifying
+                          ? 'Opening Firebase Google Sign-In…'
+                          : verificationRequired
+                            ? 'Verify Email with Google (Firebase)'
+                            : 'Optional: Verify with Google'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
                 {formErrors.email && (
-                  <p className="text-xs text-[#F0352A]" role="alert">
+                  <p className="text-xs text-[var(--red)]" role="alert">
                     {formErrors.email}
                   </p>
                 )}
@@ -409,15 +523,15 @@ export function ResumeDownloadPack() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   maxLength={120}
-                  className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[#F0352A] transition-colors"
+                  className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[var(--red)] transition-colors"
                 />
-                {formErrors.name && <p className="text-xs text-[#F0352A]">{formErrors.name}</p>}
+                {formErrors.name && <p className="text-xs text-[var(--red)]">{formErrors.name}</p>}
               </div>
 
               {/* Purpose Chips */}
               <div className="space-y-2">
                 <span className="micro-label text-[var(--ink)] block">
-                  Purpose of Downloading <span className="text-[#F0352A]">*</span>
+                  Purpose of Downloading <span className="text-[var(--red)]">*</span>
                 </span>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Download purpose">
                   {RESUME_PURPOSES.map((opt) => {
@@ -436,8 +550,8 @@ export function ResumeDownloadPack() {
                         }}
                         className={`px-3.5 py-2 rounded-full font-mono-code text-[11px] uppercase tracking-[0.06em] border transition-colors ${
                           active
-                            ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                            : 'border-[var(--hairline)] bg-[var(--bg)] text-[var(--ink)] hover:border-[#F0352A]'
+                            ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                            : 'border-[var(--hairline)] bg-[var(--bg)] text-[var(--ink)] hover:border-[var(--red)]'
                         }`}
                       >
                         {opt}
@@ -446,7 +560,7 @@ export function ResumeDownloadPack() {
                   })}
                 </div>
                 {formErrors.purpose && (
-                  <p className="text-xs text-[#F0352A]" role="alert">
+                  <p className="text-xs text-[var(--red)]" role="alert">
                     {formErrors.purpose}
                   </p>
                 )}
@@ -464,13 +578,13 @@ export function ResumeDownloadPack() {
                   placeholder="Role title, project idea, or quick context…"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[#F0352A] transition-colors resize-none"
+                  className="w-full rounded-xl border border-[var(--hairline)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]/60 focus:outline-none focus:border-[var(--red)] transition-colors resize-none"
                 />
-                {formErrors.note && <p className="text-xs text-[#F0352A]">{formErrors.note}</p>}
+                {formErrors.note && <p className="text-xs text-[var(--red)]">{formErrors.note}</p>}
               </div>
 
               {submitError && (
-                <p className="text-xs text-[#F0352A] bg-[#F0352A]/10 rounded-lg px-3.5 py-2.5" role="alert">
+                <p className="text-xs text-[var(--red)] bg-[var(--red)]/10 rounded-lg px-3.5 py-2.5" role="alert">
                   {submitError}
                 </p>
               )}
@@ -491,7 +605,7 @@ export function ResumeDownloadPack() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] hover:bg-[#F0352A] hover:text-white micro-label font-semibold transition-colors disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] hover:bg-[var(--red)] hover:text-white micro-label font-semibold transition-colors disabled:opacity-60"
                 >
                   <ArrowDownToLine size={13} />
                   <span>{submitting ? 'Saving…' : 'Unlock & Download PDF'}</span>
@@ -499,7 +613,8 @@ export function ResumeDownloadPack() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

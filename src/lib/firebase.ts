@@ -1,12 +1,20 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Explicit firestoreDatabaseId required for Enterprise/named database
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// CRITICAL: Explicit firestoreDatabaseId required for Enterprise/named database.
+// experimentalForceLongPolling avoids 10s WebChannel buffering hangs behind
+// proxies, antivirus software, mobile ISPs, or sandboxed preview iframes.
+export const db = initializeFirestore(
+  app,
+  {
+    experimentalForceLongPolling: true,
+  },
+  firebaseConfig.firestoreDatabaseId,
+);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -63,16 +71,29 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function testConnection(): Promise<boolean> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration — client appears offline.');
-      return false;
+let connectionCheckPromise: Promise<boolean> | null = null;
+
+export function testConnection(): Promise<boolean> {
+  if (connectionCheckPromise) return connectionCheckPromise;
+  connectionCheckPromise = (async () => {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return true;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('the client is offline')) {
+        if (!firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId) {
+          console.error('Please check your Firebase configuration — projectId or databaseId missing.');
+        } else {
+          console.warn(
+            'Firestore temporarily unreachable — operating with local cached content until connection resumes.',
+          );
+        }
+        return false;
+      }
+      // Permission denied on nonexistent test/connection doc means server responded properly.
+      return true;
     }
-    // Permission denied on nonexistent test/connection doc means server responded properly.
-    return true;
-  }
+  })();
+  return connectionCheckPromise;
 }

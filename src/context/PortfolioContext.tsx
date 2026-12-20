@@ -37,6 +37,7 @@ import {
   ContactMessage,
   EducationItem,
   ExperienceItem,
+  PortraitOverride,
   PortfolioViewRecord,
   ProfileData,
   ProjectItem,
@@ -44,14 +45,23 @@ import {
   ResumeDownloadRecord,
   RoadmapMeta,
   RoadmapNode,
+  SiteSettings,
   SkillGroup,
   SocialLink,
   ThemeMode,
   UpdateEntry,
 } from '../types';
-import { detectDeviceType } from '../utils/portfolioLogic';
+import {
+  darkenHex,
+  DEFAULT_SITE_SETTINGS,
+  detectDeviceType,
+  hexToRgbTuple,
+  isValidHexColor,
+} from '../utils/portfolioLogic';
 
 const THEME_STORAGE_KEY = 'tc_portfolio_theme_v1';
+const SETTINGS_CACHE_KEY = 'tc_portfolio_settings_v1';
+const PORTRAIT_CACHE_KEY = 'tc_portfolio_portrait_v1';
 const LOCAL_CACHE_KEY = 'tc_portfolio_cache_v1';
 
 interface PortfolioContextValue {
@@ -83,6 +93,9 @@ interface PortfolioContextValue {
   messages: ContactMessage[];
   resumeDownloads: ResumeDownloadRecord[];
   portfolioViews: PortfolioViewRecord[];
+  siteSettings: SiteSettings;
+  portraitOverride: PortraitOverride | null;
+  activePortraitUrl: string;
   loadingData: boolean;
   syncStatus: 'idle' | 'saving' | 'saved' | 'error';
 
@@ -92,6 +105,8 @@ interface PortfolioContextValue {
   isAdmin: boolean;
   signInAsAdmin: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
+  verifyVisitorWithGoogle: () => Promise<User | null>;
+  signOutVisitor: () => Promise<void>;
 
   // Public actions
   submitContactMessage: (payload: {
@@ -111,6 +126,10 @@ interface PortfolioContextValue {
 
   // Admin CRUD actions
   saveProfile: (next: ProfileData) => Promise<void>;
+  savePortraitOverride: (next: PortraitOverride) => Promise<void>;
+  resetPortraitOverride: () => Promise<void>;
+  saveSiteSettings: (next: SiteSettings) => Promise<void>;
+  previewSiteSettings: (next: SiteSettings) => void;
   saveProject: (project: ProjectItem) => Promise<void>;
   deleteProject: (projectId: string) => Promise<void>;
   saveRoadmapNode: (node: RoadmapNode) => Promise<void>;
@@ -171,6 +190,30 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [resumeDownloads, setResumeDownloads] = useState<ResumeDownloadRecord[]>([]);
   const [portfolioViews, setPortfolioViews] = useState<PortfolioViewRecord[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    if (typeof window === 'undefined') return DEFAULT_SITE_SETTINGS;
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(SETTINGS_CACHE_KEY) || 'null');
+      if (cached && typeof cached === 'object') {
+        return { ...DEFAULT_SITE_SETTINGS, ...cached };
+      }
+    } catch {
+      // ignore invalid cache
+    }
+    return DEFAULT_SITE_SETTINGS;
+  });
+  const [portraitOverride, setPortraitOverride] = useState<PortraitOverride | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const cached = JSON.parse(window.localStorage.getItem(PORTRAIT_CACHE_KEY) || 'null');
+      if (cached && typeof cached === 'object' && typeof cached.dataUrl === 'string') {
+        return cached as PortraitOverride;
+      }
+    } catch {
+      // ignore invalid cache
+    }
+    return null;
+  });
   const [loadingData, setLoadingData] = useState(false);
   const [syncStatus, setSyncStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
@@ -192,19 +235,53 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
 
   const resolvedTheme: 'light' | 'dark' = theme === 'system' ? systemTheme : theme;
 
-  // Apply theme class to <html>
+  // Apply light/dark class AND live admin color overrides to <html>
   useEffect(() => {
     const root = document.documentElement;
+    const accent = isValidHexColor(siteSettings.accentColor)
+      ? siteSettings.accentColor
+      : DEFAULT_SITE_SETTINGS.accentColor;
+    const lightBg = isValidHexColor(siteSettings.lightBg)
+      ? siteSettings.lightBg
+      : DEFAULT_SITE_SETTINGS.lightBg;
+    const darkBg = isValidHexColor(siteSettings.darkBg)
+      ? siteSettings.darkBg
+      : DEFAULT_SITE_SETTINGS.darkBg;
+    const accentDark = darkenHex(accent, 0.14);
+    const accentRgb = hexToRgbTuple(accent);
+
     if (resolvedTheme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
+
+    let styleEl = document.getElementById('admin-theme-overrides') as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'admin-theme-overrides';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `
+      :root {
+        --bg: ${lightBg};
+        --red: ${accent};
+        --red-dark: ${accentDark};
+        --red-rgb: ${accentRgb};
+      }
+      .dark {
+        --bg: ${darkBg};
+        --red: ${accent};
+        --red-dark: ${accentDark};
+        --red-rgb: ${accentRgb};
+      }
+    `;
+
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#0F0F0F' : '#F7F5F0');
+      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? darkBg : lightBg);
     }
-  }, [resolvedTheme]);
+  }, [resolvedTheme, siteSettings]);
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -330,6 +407,30 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         siteSnap.forEach((d) => {
           if (d.id === 'profile') setProfile(d.data() as ProfileData);
           if (d.id === 'roadmapMeta') setRoadmapMeta(d.data() as RoadmapMeta);
+          if (d.id === 'portrait') {
+            const data = d.data() as PortraitOverride;
+            if (data && typeof data.dataUrl === 'string') {
+              setPortraitOverride(data);
+              try {
+                window.localStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(data));
+              } catch {
+                // ignore storage quota errors
+              }
+            }
+          }
+          if (d.id === 'settings') {
+            const loaded = { ...DEFAULT_SITE_SETTINGS, ...(d.data() as Partial<SiteSettings>) };
+            setSiteSettings(loaded);
+            try {
+              window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(loaded));
+              // Respect admin defaultMode only when visitor has not picked their own preference
+              if (!window.localStorage.getItem(THEME_STORAGE_KEY)) {
+                setThemeState(loaded.defaultMode);
+              }
+            } catch {
+              // ignore storage errors
+            }
+          }
         });
 
         if (!projSnap.empty) {
@@ -382,6 +483,29 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     setResumeDownloads([]);
     setPortfolioViews([]);
     showToast('Signed out.');
+  }, [showToast]);
+
+  // Separate Firebase Google sign-in strictly for verifying a downloader's email address.
+  // Does NOT grant admin access (isAdmin strictly checks verified ADMIN_EMAIL).
+  const verifyVisitorWithGoogle = useCallback(async (): Promise<User | null> => {
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (!cred.user.emailVerified || !cred.user.email) {
+        showToast('Your Google email could not be verified.', 'error');
+        return null;
+      }
+      showToast(`Email verified: ${cred.user.email}`);
+      return cred.user;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google verification cancelled.';
+      showToast(msg, 'error');
+      return null;
+    }
+  }, [showToast]);
+
+  const signOutVisitor = useCallback(async () => {
+    await signOut(auth);
+    showToast('Signed out of verification account.');
   }, [showToast]);
 
   const loadMessages = useCallback(async () => {
@@ -437,23 +561,26 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     if (typeof window === 'undefined') return;
     const path = window.location.pathname || '/';
     if (path.startsWith('/admin')) return;
-    try {
-      if (window.sessionStorage.getItem('tc_view_logged') === '1') return;
-      window.sessionStorage.setItem('tc_view_logged', '1');
-    } catch {
-      return;
-    }
-    const id = `vw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const record: PortfolioViewRecord = {
-      id,
-      path: path.slice(0, 160),
-      referrer: (document.referrer || 'Direct').slice(0, 240),
-      device: detectDeviceType(window.innerWidth),
-      createdAt: new Date().toISOString(),
-    };
-    setDoc(doc(db, 'portfolioViews', id), record).catch(() => {
-      // Silently ignore offline/ad-block errors so visitor experience is never interrupted
-    });
+    const timer = window.setTimeout(() => {
+      try {
+        if (window.sessionStorage.getItem('tc_view_logged') === '1') return;
+        window.sessionStorage.setItem('tc_view_logged', '1');
+      } catch {
+        return;
+      }
+      const id = `vw_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const record: PortfolioViewRecord = {
+        id,
+        path: path.slice(0, 160),
+        referrer: (document.referrer || 'Direct').slice(0, 240),
+        device: detectDeviceType(window.innerWidth),
+        createdAt: new Date().toISOString(),
+      };
+      setDoc(doc(db, 'portfolioViews', id), record).catch(() => {
+        // Silently ignore offline/ad-block errors so visitor experience is never interrupted
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, [authReady, isAdmin]);
 
   const submitContactMessage = useCallback(
@@ -492,14 +619,22 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       note?: string;
       sourcePage?: string;
     }) => {
+      const activeUser = auth.currentUser;
+      const isVerified = Boolean(activeUser && activeUser.emailVerified && activeUser.email);
       const id = `dl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const record: ResumeDownloadRecord = {
         id,
-        email: payload.email.trim().slice(0, 160),
-        name: (payload.name || '').trim().slice(0, 120),
+        // Use exact token email verbatim when verified so Firestore rules match 100%
+        email: (isVerified && activeUser?.email ? activeUser.email : payload.email.trim()).slice(
+          0,
+          160,
+        ),
+        name: (payload.name || (isVerified ? activeUser?.displayName || '' : '')).trim().slice(0, 120),
         purpose: payload.purpose,
         note: (payload.note || '').trim().slice(0, 500),
         sourcePage: (payload.sourcePage || currentPath || '/').slice(0, 120),
+        verified: isVerified,
+        verifiedBy: isVerified ? 'google' : 'none',
         createdAt: new Date().toISOString(),
       };
       try {
@@ -531,6 +666,30 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     [showToast],
   );
 
+  const previewSiteSettings = useCallback((next: SiteSettings) => {
+    setSiteSettings(next);
+  }, []);
+
+  const saveSiteSettings = useCallback(
+    async (next: SiteSettings) => {
+      const stamped: SiteSettings = { ...next, updatedAt: new Date().toISOString() };
+      setSiteSettings(stamped);
+      try {
+        window.localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(stamped));
+      } catch {
+        // ignore storage errors
+      }
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'settings'), stamped);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/settings');
+        }
+      }, 'Theme & verification settings saved.');
+    },
+    [runSave],
+  );
+
   const saveProfile = useCallback(
     async (next: ProfileData) => {
       const stamped = { ...next, updatedAt: new Date().toISOString() };
@@ -546,6 +705,47 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     },
     [persistLocalCache, runSave],
   );
+
+  const savePortraitOverride = useCallback(
+    async (next: PortraitOverride) => {
+      const stamped: PortraitOverride = {
+        dataUrl: next.dataUrl,
+        scale: Math.max(0.7, Math.min(1.5, Number(next.scale) || 1.04)),
+        offsetY: Math.max(-80, Math.min(120, Math.round(Number(next.offsetY) || 0))),
+        updatedAt: new Date().toISOString(),
+      };
+      setPortraitOverride(stamped);
+      try {
+        window.localStorage.setItem(PORTRAIT_CACHE_KEY, JSON.stringify(stamped));
+      } catch {
+        // ignore storage quota errors
+      }
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'portrait'), stamped);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/portrait');
+        }
+      }, 'Intro portrait cutout updated live.');
+    },
+    [runSave],
+  );
+
+  const resetPortraitOverride = useCallback(async () => {
+    setPortraitOverride(null);
+    try {
+      window.localStorage.removeItem(PORTRAIT_CACHE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    await runSave(async () => {
+      try {
+        await deleteDoc(doc(db, 'siteContent', 'portrait'));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, 'siteContent/portrait');
+      }
+    }, 'Restored default intro portrait.');
+  }, [runSave]);
 
   const saveProject = useCallback(
     async (project: ProjectItem) => {
@@ -769,6 +969,8 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     );
   }, [profile, projects, roadmapMeta, roadmapNodes, socials, updates]);
 
+  const activePortraitUrl = portraitOverride?.dataUrl || profile.portraitUrl;
+
   const value = useMemo<PortfolioContextValue>(
     () => ({
       currentPath,
@@ -794,6 +996,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       messages,
       resumeDownloads,
       portfolioViews,
+      siteSettings,
+      portraitOverride,
+      activePortraitUrl,
       loadingData,
       syncStatus,
       authReady,
@@ -801,9 +1006,15 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       isAdmin,
       signInAsAdmin,
       signOutAdmin,
+      verifyVisitorWithGoogle,
+      signOutVisitor,
       submitContactMessage,
       recordResumeDownload,
       saveProfile,
+      savePortraitOverride,
+      resetPortraitOverride,
+      saveSiteSettings,
+      previewSiteSettings,
       saveProject,
       deleteProject,
       saveRoadmapNode,
@@ -843,6 +1054,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       messages,
       resumeDownloads,
       portfolioViews,
+      siteSettings,
+      portraitOverride,
+      activePortraitUrl,
       loadingData,
       syncStatus,
       authReady,
@@ -850,9 +1064,15 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       isAdmin,
       signInAsAdmin,
       signOutAdmin,
+      verifyVisitorWithGoogle,
+      signOutVisitor,
       submitContactMessage,
       recordResumeDownload,
       saveProfile,
+      savePortraitOverride,
+      resetPortraitOverride,
+      saveSiteSettings,
+      previewSiteSettings,
       saveProject,
       deleteProject,
       saveRoadmapNode,

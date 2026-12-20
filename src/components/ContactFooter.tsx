@@ -60,12 +60,15 @@ export function ContactFooter() {
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
+      const rgb =
+        getComputedStyle(document.documentElement).getPropertyValue('--red-rgb').trim() ||
+        '240, 53, 42';
       for (const p of particles) {
         p.x = (p.x + p.vx) % 1;
         const px = p.x * w;
         const py = p.y * h + Math.sin(t * 0.001 + p.phase) * 14;
         const alpha = Math.sin(p.x * Math.PI) * 0.55;
-        ctx.fillStyle = `rgba(240, 53, 42, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(px, py, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -152,12 +155,12 @@ export function ContactFooter() {
           <div className="lg:col-span-7 space-y-8">
             <div>
               <p className="micro-label text-[#8A8A85] mb-4">
-                Start a conversation <span className="text-[#F0352A]">/</span>{' '}
+                Start a conversation <span className="text-[var(--red)]">/</span>{' '}
                 {profile.availability}
               </p>
               <h2 className="font-display text-[clamp(2.8rem,7.2vw,6.4rem)] uppercase tracking-[-0.04em] leading-[0.88]">
                 <span className="block text-[#F7F5F0]">LET’S BUILD</span>
-                <span className="block text-[#F0352A]">SOMETHING.</span>
+                <span className="block text-[var(--red)]">SOMETHING.</span>
               </h2>
             </div>
 
@@ -167,10 +170,10 @@ export function ContactFooter() {
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-[#F7F5F0] hover:text-[#F0352A] transition-colors break-all text-left"
+                  className="inline-flex items-center gap-2 text-sm sm:text-base font-medium text-[#F7F5F0] hover:text-[var(--red)] transition-colors break-all text-left"
                 >
                   <span>{profile.email}</span>
-                  {emailCopied ? <Check size={14} className="text-[#F0352A]" /> : <Copy size={14} className="text-[#8A8A85]" />}
+                  {emailCopied ? <Check size={14} className="text-[var(--red)]" /> : <Copy size={14} className="text-[#8A8A85]" />}
                 </button>
               </div>
               <div>
@@ -181,7 +184,7 @@ export function ContactFooter() {
                 <p className="micro-label text-[#8A8A85] mb-1.5">Location & Local Time</p>
                 <p className="text-sm text-[#F7F5F0]">
                   {profile.location} ·{' '}
-                  <span className="font-mono-code text-[#F0352A]">{localTime} IST</span>
+                  <span className="font-mono-code text-[var(--red)]">{localTime} IST</span>
                 </p>
               </div>
               <div>
@@ -189,7 +192,7 @@ export function ContactFooter() {
                 <button
                   type="button"
                   onClick={() => navigate('/about#resume-pack')}
-                  className="text-sm text-[#F7F5F0] underline underline-offset-4 hover:text-[#F0352A] transition-colors"
+                  className="text-sm text-[#F7F5F0] underline underline-offset-4 hover:text-[var(--red)] transition-colors"
                 >
                   Download CV Pack ({profile.resumePageCount} pages)
                 </button>
@@ -205,8 +208,8 @@ export function ContactFooter() {
           <div className="lg:col-span-5">
             <div className="rounded-2xl bg-[#161616]/90 backdrop-blur-md border border-white/10 p-6 sm:p-7 shadow-2xl">
               <div className="flex items-center justify-between mb-5">
-                <p className="micro-label text-[#F0352A]">Send a note</p>
-                <span className="w-2 h-2 rounded-full bg-[#F0352A]" />
+                <p className="micro-label text-[var(--red)]">Send a note</p>
+                <span className="w-2 h-2 rounded-full bg-[var(--red)]" />
               </div>
 
               {submitted ? (
@@ -219,7 +222,7 @@ export function ContactFooter() {
                   <button
                     type="button"
                     onClick={() => setSubmitted(false)}
-                    className="mt-3 micro-label text-[#F0352A] hover:underline"
+                    className="mt-3 micro-label text-[var(--red)] hover:underline"
                   >
                     Send another message
                   </button>
@@ -249,7 +252,7 @@ export function ContactFooter() {
                         placeholder="Your name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[#F0352A] focus:outline-none"
+                        className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[var(--red)] focus:outline-none"
                       />
                       {errors.name && <p className="mt-1 text-[11px] text-[#FF6B62]">{errors.name}</p>}
                     </div>
@@ -263,7 +266,7 @@ export function ContactFooter() {
                         placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[#F0352A] focus:outline-none"
+                        className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[var(--red)] focus:outline-none"
                       />
                       {errors.email && <p className="mt-1 text-[11px] text-[#FF6B62]">{errors.email}</p>}
                     </div>
@@ -279,7 +282,7 @@ export function ContactFooter() {
                       placeholder="Subject (internship, project, collaboration…)"
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[#F0352A] focus:outline-none"
+                      className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[var(--red)] focus:outline-none"
                     />
                     {errors.subject && <p className="mt-1 text-[11px] text-[#FF6B62]">{errors.subject}</p>}
                   </div>
@@ -294,7 +297,7 @@ export function ContactFooter() {
                       placeholder="Write your message…"
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
-                      className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[#F0352A] focus:outline-none resize-none"
+                      className="w-full rounded-lg bg-white/5 border border-white/12 px-3.5 py-2.5 text-sm text-[#F7F5F0] placeholder:text-[#8A8A85] focus:border-[var(--red)] focus:outline-none resize-none"
                     />
                     {errors.message && <p className="mt-1 text-[11px] text-[#FF6B62]">{errors.message}</p>}
                   </div>
@@ -304,10 +307,10 @@ export function ContactFooter() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="group w-full inline-flex items-center justify-between rounded-full bg-[#F7F5F0] text-[#141414] pl-5 pr-1.5 py-1.5 micro-label font-semibold hover:bg-[#F0352A] hover:text-white transition-colors disabled:opacity-60"
+                    className="group w-full inline-flex items-center justify-between rounded-full bg-[#F7F5F0] text-[#141414] pl-5 pr-1.5 py-1.5 micro-label font-semibold hover:bg-[var(--red)] hover:text-white transition-colors disabled:opacity-60"
                   >
                     <span>{submitting ? 'Sending…' : 'Send message'}</span>
-                    <span className="w-8 h-8 rounded-full bg-[#F0352A] text-white group-hover:bg-white group-hover:text-[#F0352A] flex items-center justify-center transition-colors">
+                    <span className="w-8 h-8 rounded-full bg-[var(--red)] text-white group-hover:bg-white group-hover:text-[var(--red)] flex items-center justify-center transition-colors">
                       <Send size={13} />
                     </span>
                   </button>
@@ -321,13 +324,13 @@ export function ContactFooter() {
         <div className="mt-16 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-[11px] font-mono-code text-[#8A8A85]">
           <p>© {new Date().getFullYear()} {profile.fullLegalName}. All rights reserved.</p>
           <div className="flex items-center gap-5">
-            <button type="button" onClick={() => navigate('/admin')} className="hover:text-[#F0352A] transition-colors">
+            <button type="button" onClick={() => navigate('/admin')} className="hover:text-[var(--red)] transition-colors">
               Admin
             </button>
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex items-center gap-1.5 text-[#F7F5F0] hover:text-[#F0352A] transition-colors"
+              className="inline-flex items-center gap-1.5 text-[#F7F5F0] hover:text-[var(--red)] transition-colors"
             >
               <span>Back to top</span>
               <ArrowUp size={13} />

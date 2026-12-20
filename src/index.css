@@ -9,6 +9,7 @@
   --ink-deep: #0F0F0F;
   --red: #F0352A;
   --red-dark: #D4281E;
+  --red-rgb: 240, 53, 42;
   --muted: #6C6C66;
   --hairline: #E4E1DA;
   --card-shadow: 0 24px 54px -20px rgba(20, 20, 20, 0.14), 0 4px 16px -6px rgba(20, 20, 20, 0.06);
@@ -46,12 +47,12 @@
   }
 
   ::selection {
-    background-color: #F0352A;
+    background-color: var(--red);
     color: #FFFFFF;
   }
 
   :focus-visible {
-    outline: 2px solid #F0352A;
+    outline: 2px solid var(--red);
     outline-offset: 2px;
   }
 }
@@ -78,7 +79,7 @@
 .red-rule {
   width: 28px;
   height: 2px;
-  background-color: #F0352A;
+  background-color: var(--red);
   display: block;
 }
 
@@ -96,14 +97,14 @@
 }
 
 .hero-letter-red {
-  color: #F0352A;
+  color: var(--red);
   -webkit-text-stroke: 2px transparent;
 }
 
 .hero-letter-red.is-outlined,
 .hero-letter-red:hover {
   color: transparent;
-  -webkit-text-stroke: 2px #F0352A;
+  -webkit-text-stroke: 2px var(--red);
   transform: translateY(-2px);
 }
 
@@ -230,7 +231,7 @@
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F0352A;
+  background: var(--red);
 }
 
 /* Custom cursor only on fine pointers */

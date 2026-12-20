@@ -59,13 +59,13 @@ export function Navbar() {
                   onClick={() => handleLink(item.to)}
                   className={`micro-label relative inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
                     active
-                      ? 'text-[#F0352A]'
+                      ? 'text-[var(--red)]'
                       : isRoadmapRoute
-                        ? 'text-[#F7F5F0]/80 hover:text-[#F0352A]'
-                        : 'text-[var(--ink)]/80 hover:text-[#F0352A]'
+                        ? 'text-[#F7F5F0]/80 hover:text-[var(--red)]'
+                        : 'text-[var(--ink)]/80 hover:text-[var(--red)]'
                   }`}
                 >
-                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[#F0352A]" />}
+                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)]" />}
                   {item.label}
                 </button>
               );
@@ -78,8 +78,8 @@ export function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             className={`md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors ${
               isRoadmapRoute
-                ? 'border-white/15 text-[#F7F5F0] hover:border-[#F0352A]'
-                : 'border-[var(--hairline)] text-[var(--ink)] hover:border-[#F0352A]'
+                ? 'border-white/15 text-[#F7F5F0] hover:border-[var(--red)]'
+                : 'border-[var(--hairline)] text-[var(--ink)] hover:border-[var(--red)]'
             }`}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
@@ -95,7 +95,7 @@ export function Navbar() {
           className="group flex flex-col items-center justify-center whitespace-nowrap focus:outline-none"
           aria-label="Go to Home"
         >
-          <span className="font-display text-2xl sm:text-[26px] tracking-[-0.06em] leading-none text-[#F0352A] group-hover:scale-105 transition-transform">
+          <span className="font-display text-2xl sm:text-[26px] tracking-[-0.06em] leading-none text-[var(--red)] group-hover:scale-105 transition-transform">
             {profile.firstName}
           </span>
         </button>
@@ -112,13 +112,13 @@ export function Navbar() {
                   onClick={() => handleLink(item.to)}
                   className={`micro-label relative inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
                     active
-                      ? 'text-[#F0352A]'
+                      ? 'text-[var(--red)]'
                       : isRoadmapRoute
-                        ? 'text-[#F7F5F0]/80 hover:text-[#F0352A]'
-                        : 'text-[var(--ink)]/80 hover:text-[#F0352A]'
+                        ? 'text-[#F7F5F0]/80 hover:text-[var(--red)]'
+                        : 'text-[var(--ink)]/80 hover:text-[var(--red)]'
                   }`}
                 >
-                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[#F0352A]" />}
+                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--red)]" />}
                   {item.label}
                 </button>
               );
@@ -131,8 +131,8 @@ export function Navbar() {
             onClick={() => setCmdOpen(true)}
             className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[11px] font-mono-code transition-colors ${
               isRoadmapRoute
-                ? 'border-white/15 text-[#F7F5F0]/70 hover:border-[#F0352A] hover:text-white'
-                : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[#F0352A] hover:text-[var(--ink)]'
+                ? 'border-white/15 text-[#F7F5F0]/70 hover:border-[var(--red)] hover:text-white'
+                : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--ink)]'
             }`}
             aria-label="Open command palette"
             title="Search & theme (Cmd/Ctrl+K)"
@@ -147,13 +147,13 @@ export function Navbar() {
             onClick={() => handleLink('/contact')}
             className={`group inline-flex items-center gap-2.5 rounded-full pl-3.5 pr-1.5 py-1 border text-[11px] font-mono-code uppercase tracking-[0.12em] whitespace-nowrap transition-colors ${
               isRoadmapRoute
-                ? 'border-white/25 text-[#F7F5F0] hover:border-[#F0352A] bg-white/5'
-                : 'border-[var(--ink)] text-[var(--ink)] hover:border-[#F0352A] bg-[var(--surface)]'
+                ? 'border-white/25 text-[#F7F5F0] hover:border-[var(--red)] bg-white/5'
+                : 'border-[var(--ink)] text-[var(--ink)] hover:border-[var(--red)] bg-[var(--surface)]'
             }`}
           >
             <span className="hidden sm:inline">Contact</span>
             <span className="sm:hidden">Hi</span>
-            <span className="w-7 h-7 rounded-full bg-[#F0352A] text-white flex items-center justify-center group-hover:scale-105 group-hover:rotate-12 transition-transform">
+            <span className="w-7 h-7 rounded-full bg-[var(--red)] text-white flex items-center justify-center group-hover:scale-105 group-hover:rotate-12 transition-transform">
               <ArrowUpRight size={14} strokeWidth={2.4} />
             </span>
           </button>
@@ -178,10 +178,10 @@ export function Navbar() {
                 onClick={() => handleLink(item.to)}
                 className={`w-full flex items-center justify-between py-2.5 border-b text-left font-display uppercase text-xl tracking-[-0.03em] ${
                   isRoadmapRoute ? 'border-white/10' : 'border-[var(--hairline)]'
-                } ${active ? 'text-[#F0352A]' : ''}`}
+                } ${active ? 'text-[var(--red)]' : ''}`}
               >
                 <span>{item.label}</span>
-                {active && <span className="w-2 h-2 rounded-full bg-[#F0352A]" />}
+                {active && <span className="w-2 h-2 rounded-full bg-[var(--red)]" />}
               </button>
             );
           })}
@@ -191,7 +191,7 @@ export function Navbar() {
               setMobileOpen(false);
               setCmdOpen(true);
             }}
-            className="w-full pt-2 flex items-center gap-2 micro-label text-[#F0352A]"
+            className="w-full pt-2 flex items-center gap-2 micro-label text-[var(--red)]"
           >
             <Command size={13} />
             Open Command Palette

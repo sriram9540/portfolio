@@ -36,12 +36,12 @@ export function UpdatesPage() {
 
       <div className="max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 py-14 lg:py-20 space-y-14">
         <header className="space-y-4">
-          <p className="micro-label text-[#F0352A]">
+          <p className="micro-label text-[var(--red)]">
             Journal <span className="text-[var(--muted)]">/</span> {updates.length} Entries
           </p>
           <h1 className="font-display text-[clamp(2.8rem,7vw,5.8rem)] uppercase tracking-[-0.04em] leading-[0.9] text-[var(--ink)]">
             Updates &<br />
-            <span className="text-[#F0352A]">Achievements.</span>
+            <span className="text-[var(--red)]">Achievements.</span>
           </h1>
           <span className="red-rule" />
         </header>
@@ -59,8 +59,8 @@ export function UpdatesPage() {
                 onClick={() => setCategory(cat)}
                 className={`px-3.5 py-1.5 rounded-full micro-label border transition-colors ${
                   category === cat
-                    ? 'bg-[#F0352A] border-[#F0352A] text-white'
-                    : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[#F0352A] hover:text-[var(--ink)]'
+                    ? 'bg-[var(--red)] border-[var(--red)] text-white'
+                    : 'border-[var(--hairline)] text-[var(--muted)] hover:border-[var(--red)] hover:text-[var(--ink)]'
                 }`}
               >
                 {cat}
@@ -75,7 +75,7 @@ export function UpdatesPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search log…"
-              className="w-full rounded-full bg-[var(--surface)] border border-[var(--hairline)] pl-9 pr-4 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[#F0352A] focus:outline-none"
+              className="w-full rounded-full bg-[var(--surface)] border border-[var(--hairline)] pl-9 pr-4 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--red)] focus:outline-none"
             />
           </div>
         </div>
@@ -107,7 +107,7 @@ export function UpdatesPage() {
                       <article
                         key={item.id}
                         className={`paper-card rounded-2xl p-6 sm:p-7 transition-all hover:-translate-y-0.5 ${
-                          isHighlight ? 'border-l-4 border-l-[#F0352A]' : ''
+                          isHighlight ? 'border-l-4 border-l-[var(--red)]' : ''
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -115,7 +115,7 @@ export function UpdatesPage() {
                             <span
                               className={`px-2.5 py-0.5 rounded-full micro-label ${
                                 isHighlight
-                                  ? 'bg-[#F0352A] text-white'
+                                  ? 'bg-[var(--red)] text-white'
                                   : 'bg-[var(--surface-alt)] text-[var(--ink)] border border-[var(--hairline)]'
                               }`}
                             >
@@ -130,7 +130,7 @@ export function UpdatesPage() {
                             <button
                               type="button"
                               onClick={() => navigate('/roadmap')}
-                              className="micro-label text-[#F0352A] hover:underline"
+                              className="micro-label text-[var(--red)] hover:underline"
                             >
                               Roadmap: {linkedNode.title}
                             </button>
@@ -141,7 +141,7 @@ export function UpdatesPage() {
                           <button
                             type="button"
                             onClick={() => navigate(`/updates/${item.slug}`)}
-                            className="text-left hover:text-[#F0352A] transition-colors"
+                            className="text-left hover:text-[var(--red)] transition-colors"
                           >
                             {item.title}
                           </button>
@@ -155,10 +155,10 @@ export function UpdatesPage() {
                           <button
                             type="button"
                             onClick={() => navigate(`/updates/${item.slug}`)}
-                            className="inline-flex items-center gap-1.5 micro-label text-[var(--ink)] hover:text-[#F0352A]"
+                            className="inline-flex items-center gap-1.5 micro-label text-[var(--ink)] hover:text-[var(--red)]"
                           >
                             <span>Read entry</span>
-                            <ArrowUpRight size={13} className="text-[#F0352A]" />
+                            <ArrowUpRight size={13} className="text-[var(--red)]" />
                           </button>
                           <div className="flex flex-wrap gap-2">
                             {item.tags.slice(0, 3).map((tag) => (

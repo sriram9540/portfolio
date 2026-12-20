@@ -8,6 +8,33 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       }
     },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Admin-controlled color theme and resume email verification settings stored under /siteContent/settings.",
+      "type": "object",
+      "properties": {
+        "requireEmailVerification": { "type": "boolean" },
+        "themePreset": { "type": "string", "maxLength": 40 },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "lightBg": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "darkBg": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "defaultMode": { "type": "string", "enum": ["light", "dark", "system"] },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["requireEmailVerification", "themePreset", "accentColor", "lightBg", "darkBg", "defaultMode"]
+    },
+    "PortraitOverride": {
+      "title": "PortraitOverride",
+      "description": "Custom admin-uploaded auto-cropped hero portrait cutout and framing metadata stored under /siteContent/portrait.",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string", "maxLength": 700000 },
+        "scale": { "type": "number" },
+        "offsetY": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["dataUrl", "scale", "offsetY"]
+    },
     "Project": {
       "title": "Project",
       "description": "Portfolio project case study.",
@@ -91,9 +118,11 @@
         },
         "note": { "type": "string", "maxLength": 500 },
         "sourcePage": { "type": "string", "maxLength": 120 },
+        "verified": { "type": "boolean" },
+        "verifiedBy": { "type": "string", "enum": ["google", "none"] },
         "createdAt": { "type": "string", "maxLength": 64 }
       },
-      "required": ["id", "email", "name", "purpose", "note", "sourcePage", "createdAt"]
+      "required": ["id", "email", "name", "purpose", "note", "sourcePage", "verified", "verifiedBy", "createdAt"]
     },
     "PortfolioView": {
       "title": "PortfolioView",

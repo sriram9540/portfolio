@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   Compass,
@@ -74,6 +75,32 @@ export function CommandPalette() {
     }
   }, [cmdOpen]);
 
+  // Lock background page scroll cleanly while the search/theme palette is open
+  useEffect(() => {
+    if (!cmdOpen) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - html.clientWidth;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    if (scrollbarWidth > 0) {
+      body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.paddingRight = prevBodyPaddingRight;
+    };
+  }, [cmdOpen]);
+
   useEffect(() => {
     if (!cmdOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -96,24 +123,24 @@ export function CommandPalette() {
     return () => window.removeEventListener('keydown', onKey);
   }, [activeIdx, cmdOpen, filtered, setCmdOpen]);
 
-  if (!cmdOpen) return null;
+  if (!cmdOpen || typeof document === 'undefined') return null;
 
   const groups: ('Navigation' | 'Theme' | 'Shortcuts')[] = ['Navigation', 'Theme', 'Shortcuts'];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-start justify-center pt-[12vh] px-4 bg-[#0F0F0F]/55 backdrop-blur-sm"
+      className="fixed inset-0 z-[110] flex items-start justify-center pt-[12vh] px-4 bg-[#0F0F0F]/55 backdrop-blur-sm overscroll-contain overflow-hidden"
       onClick={() => setCmdOpen(false)}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
     >
       <div
-        className="w-full max-w-xl paper-card rounded-2xl overflow-hidden text-[var(--ink)]"
+        className="w-full max-w-xl paper-card rounded-2xl overflow-hidden text-[var(--ink)] max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-[var(--hairline)]">
-          <Search size={17} className="text-[#F0352A]" />
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-[var(--hairline)] shrink-0">
+          <Search size={17} className="text-[var(--red)]" />
           <input
             ref={inputRef}
             type="text"
@@ -130,7 +157,7 @@ export function CommandPalette() {
           </kbd>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto py-2">
+        <div className="max-h-[55vh] overflow-y-auto overscroll-contain py-2">
           {filtered.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-[var(--muted)]">
               No matching commands.
@@ -157,19 +184,19 @@ export function CommandPalette() {
                         }}
                         className={`w-full px-5 py-2.5 flex items-center justify-between text-left transition-colors ${
                           active
-                            ? 'bg-[#F0352A]/10 text-[#F0352A]'
+                            ? 'bg-[var(--red)]/10 text-[var(--red)]'
                             : 'hover:bg-[var(--surface-alt)] text-[var(--ink)]'
                         }`}
                       >
                         <span className="flex items-center gap-3 text-sm font-medium">
-                          <Icon size={15} className={active ? 'text-[#F0352A]' : 'text-[var(--muted)]'} />
+                          <Icon size={15} className={active ? 'text-[var(--red)]' : 'text-[var(--muted)]'} />
                           {item.label}
                         </span>
                         {item.hint && (
                           <kbd
                             className={`px-2 py-0.5 text-[10px] font-mono-code rounded border ${
                               item.hint === 'ACTIVE'
-                                ? 'border-[#F0352A] text-[#F0352A]'
+                                ? 'border-[var(--red)] text-[var(--red)]'
                                 : 'border-[var(--hairline)] text-[var(--muted)]'
                             }`}
                           >
@@ -190,6 +217,7 @@ export function CommandPalette() {
           <span>Cmd / Ctrl + K</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

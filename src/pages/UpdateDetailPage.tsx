@@ -10,7 +10,7 @@ export function UpdateDetailPage({ slug }: { slug: string }) {
   if (!entry) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center space-y-5">
-        <p className="micro-label text-[#F0352A]">404 / Journal</p>
+        <p className="micro-label text-[var(--red)]">404 / Journal</p>
         <h1 className="font-display text-4xl uppercase">Entry not found.</h1>
         <button
           type="button"
@@ -39,7 +39,7 @@ export function UpdateDetailPage({ slug }: { slug: string }) {
         <button
           type="button"
           onClick={() => navigate('/updates')}
-          className="inline-flex items-center gap-2 micro-label text-[var(--muted)] hover:text-[#F0352A]"
+          className="inline-flex items-center gap-2 micro-label text-[var(--muted)] hover:text-[var(--red)]"
         >
           <ArrowLeft size={13} />
           <span>All Updates</span>
@@ -47,7 +47,7 @@ export function UpdateDetailPage({ slug }: { slug: string }) {
 
         <header className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="px-3 py-1 rounded-full bg-[#F0352A] text-white micro-label">
+            <span className="px-3 py-1 rounded-full bg-[var(--red)] text-white micro-label">
               {entry.category}
             </span>
             <span className="font-mono-code text-xs text-[var(--muted)]">
@@ -76,7 +76,7 @@ export function UpdateDetailPage({ slug }: { slug: string }) {
               href={entry.linkUrl}
               target={entry.linkUrl.startsWith('/') && !entry.linkUrl.endsWith('.pdf') ? undefined : '_blank'}
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-5 py-2.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 rounded-full bg-[#141414] text-[#F7F5F0] dark:bg-[#F7F5F0] dark:text-[#141414] px-5 py-2.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors"
             >
               <span>{entry.linkLabel || 'Open attachment'}</span>
               <ExternalLink size={13} />
@@ -86,7 +86,7 @@ export function UpdateDetailPage({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={() => navigate('/roadmap')}
-              className="micro-label text-[#F0352A] hover:underline"
+              className="micro-label text-[var(--red)] hover:underline"
             >
               Connected Roadmap Milestone: {linkedNode.title} →
             </button>

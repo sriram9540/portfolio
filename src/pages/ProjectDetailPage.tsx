@@ -9,7 +9,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
   if (!project) {
     return (
       <div className="max-w-3xl mx-auto px-6 py-24 text-center space-y-5">
-        <p className="micro-label text-[#F0352A]">404 / Project</p>
+        <p className="micro-label text-[var(--red)]">404 / Project</p>
         <h1 className="font-display text-4xl uppercase">Project not found.</h1>
         <button
           type="button"
@@ -36,7 +36,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
         <button
           type="button"
           onClick={() => navigate('/projects')}
-          className="inline-flex items-center gap-2 micro-label text-[var(--muted)] hover:text-[#F0352A] transition-colors"
+          className="inline-flex items-center gap-2 micro-label text-[var(--muted)] hover:text-[var(--red)] transition-colors"
         >
           <ArrowLeft size={13} />
           <span>All Projects</span>
@@ -44,7 +44,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
 
         <header className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-7 space-y-5">
-            <p className="micro-label text-[#F0352A]">
+            <p className="micro-label text-[var(--red)]">
               {project.status} <span className="text-[var(--muted)]">/</span> {project.year}
             </p>
             <h1 className="font-display text-[clamp(2.6rem,6.5vw,5.2rem)] uppercase tracking-[-0.04em] leading-[0.9] text-[var(--ink)]">
@@ -59,7 +59,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                   href={project.liveUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#F0352A] text-white px-5 py-2.5 micro-label hover:bg-[#D4281E] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--red)] text-white px-5 py-2.5 micro-label hover:bg-[var(--red-dark)] transition-colors"
                 >
                   <span>Visit Live App</span>
                   <ExternalLink size={13} />
@@ -70,7 +70,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
                   href={project.repoUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--ink)] text-[var(--ink)] px-5 py-2.5 micro-label hover:border-[#F0352A] hover:text-[#F0352A] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--ink)] text-[var(--ink)] px-5 py-2.5 micro-label hover:border-[var(--red)] hover:text-[var(--red)] transition-colors"
                 >
                   <Github size={13} />
                   <span>View Repository</span>
@@ -114,7 +114,7 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
             { num: '03', title: 'Outcome', copy: project.outcome },
           ].map((block) => (
             <div key={block.num} className="paper-card rounded-2xl p-6 space-y-3">
-              <p className="micro-label text-[#F0352A]">{block.num} / {block.title}</p>
+              <p className="micro-label text-[var(--red)]">{block.num} / {block.title}</p>
               <p className="text-sm leading-relaxed text-[var(--ink)]/85">{block.copy}</p>
             </div>
           ))}
@@ -132,10 +132,10 @@ export function ProjectDetailPage({ slug }: { slug: string }) {
             <button
               type="button"
               onClick={() => navigate(`/projects/${nextProject.slug}`)}
-              className="group inline-flex items-center gap-3 rounded-full bg-[var(--ink)] text-[var(--bg)] pl-5 pr-1.5 py-1.5 micro-label hover:bg-[#F0352A] hover:text-white transition-colors self-start sm:self-auto"
+              className="group inline-flex items-center gap-3 rounded-full bg-[var(--ink)] text-[var(--bg)] pl-5 pr-1.5 py-1.5 micro-label hover:bg-[var(--red)] hover:text-white transition-colors self-start sm:self-auto"
             >
               <span>Explore next</span>
-              <span className="w-8 h-8 rounded-full bg-[#F0352A] text-white flex items-center justify-center">
+              <span className="w-8 h-8 rounded-full bg-[var(--red)] text-white flex items-center justify-center">
                 <ArrowUpRight size={14} />
               </span>
             </button>

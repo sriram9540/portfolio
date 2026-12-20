@@ -37,7 +37,7 @@ export function SplashScreen() {
         {profile.eyebrow.join(' / ')}
       </p>
       <div className="flex flex-col items-center leading-[0.86]">
-        <div className="font-display text-[clamp(3.2rem,12vw,9.5rem)] uppercase tracking-[-0.04em] text-[#F0352A]">
+        <div className="font-display text-[clamp(3.2rem,12vw,9.5rem)] uppercase tracking-[-0.04em] text-[var(--red)]">
           {profile.firstName}
         </div>
         <div
@@ -48,7 +48,7 @@ export function SplashScreen() {
         </div>
       </div>
       <div className="mt-8 flex items-center gap-3">
-        <span className="w-8 h-[2px] bg-[#F0352A]" />
+        <span className="w-8 h-[2px] bg-[var(--red)]" />
         <span className="micro-label text-[#F7F5F0]/60">Click to skip</span>
       </div>
     </div>

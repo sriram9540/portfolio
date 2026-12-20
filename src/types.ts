@@ -186,7 +186,28 @@ export interface ResumeDownloadRecord {
   purpose: ResumeDownloadPurpose;
   note: string;
   sourcePage: string;
+  verified: boolean;
+  verifiedBy: 'google' | 'none';
   createdAt: string;
+}
+
+export interface SiteSettings {
+  requireEmailVerification: boolean;
+  themePreset: string;
+  accentColor: string;
+  lightBg: string;
+  darkBg: string;
+  defaultMode: ThemeMode;
+  updatedAt?: string;
+}
+
+export interface ThemePreset {
+  id: string;
+  name: string;
+  description: string;
+  accentColor: string;
+  lightBg: string;
+  darkBg: string;
 }
 
 export interface PortfolioViewRecord {
@@ -195,4 +216,11 @@ export interface PortfolioViewRecord {
   referrer: string;
   device: 'Desktop' | 'Mobile' | 'Tablet';
   createdAt: string;
+}
+
+export interface PortraitOverride {
+  dataUrl: string;
+  scale: number;
+  offsetY: number;
+  updatedAt?: string;
 }
