@@ -70,8 +70,25 @@ export function RoadmapPage() {
 
   // Edit draft state synced to selectedNode
   const [draft, setDraft] = useState<RoadmapNode | null>(null);
+  const [editError, setEditError] = useState('');
+  const [metaDraft, setMetaDraft] = useState({
+    weeklyHours: roadmapMeta.weeklyHours.join(', '),
+    streakWeeks: roadmapMeta.streakWeeks,
+    currentlyLearning: roadmapMeta.currentlyLearning.map((item) => ({ ...item })),
+    currentlyBuilding: roadmapMeta.currentlyBuilding.map((item) => ({ ...item })),
+  });
+  const [metaError, setMetaError] = useState('');
+  useEffect(() => {
+    setMetaDraft({
+      weeklyHours: roadmapMeta.weeklyHours.join(', '),
+      streakWeeks: roadmapMeta.streakWeeks,
+      currentlyLearning: roadmapMeta.currentlyLearning.map((item) => ({ ...item })),
+      currentlyBuilding: roadmapMeta.currentlyBuilding.map((item) => ({ ...item })),
+    });
+  }, [roadmapMeta]);
   useEffect(() => {
     setDraft(selectedNode ? { ...selectedNode, skills: selectedNode.skills.map((s) => ({ ...s })) } : null);
+    setEditError('');
   }, [selectedNode]);
 
   const handleSelectNode = (node: RoadmapNode) => {
@@ -91,14 +108,82 @@ export function RoadmapPage() {
 
   const handleSaveDraft = async () => {
     if (!draft) return;
-    await saveRoadmapNode({
-      ...draft,
-      progress: draft.status === 'done' ? 100 : clampProgress(draft.progress),
-    });
+    const title = draft.title.trim();
+    if (title.length < 2 || title.length > 120) {
+      setEditError('Title must be 2-120 characters.');
+      return;
+    }
+    if (draft.phase.trim().length > 40) {
+      setEditError('Phase must be 40 characters or fewer.');
+      return;
+    }
+    setEditError('');
+    try {
+      await saveRoadmapNode({
+        ...draft,
+        title,
+        phase: draft.phase.trim(),
+        summary: draft.summary.trim(),
+        targetDate: draft.targetDate.trim(),
+        notes: draft.notes.trim(),
+        order: Number.isFinite(Number(draft.order)) ? Number(draft.order) : sortedNodes.length + 1,
+        progress: draft.status === 'done' ? 100 : clampProgress(draft.progress),
+        skills: draft.skills
+          .map((skill) => ({ ...skill, name: skill.name.trim() }))
+          .filter((skill) => skill.name.length > 0),
+        relatedProjectSlugs: draft.relatedProjectSlugs.map((slug) => slug.trim()).filter(Boolean),
+        x: Math.max(0, Math.min(1000, Number.isFinite(Number(draft.x)) ? Number(draft.x) : 0)),
+        y: Math.max(0, Math.min(420, Number.isFinite(Number(draft.y)) ? Number(draft.y) : 0)),
+      });
+    } catch {
+      setEditError('Save failed. Check admin permissions and try again.');
+    }
   };
 
-  const handleAddNode = async () => {
-    const nextOrder = sortedNodes.length + 1;
+  const handleSaveMeta = async () => {
+    const hours = metaDraft.weeklyHours
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map(Number);
+    if (hours.length === 0 || hours.some((value) => !Number.isFinite(value) || value < 0 || value > 168)) {
+      setMetaError('Weekly hours must be comma-separated numbers between 0 and 168.');
+      return;
+    }
+    const streakWeeks = Number(metaDraft.streakWeeks);
+    if (!Number.isFinite(streakWeeks) || streakWeeks < 0) {
+      setMetaError('Streak weeks must be zero or greater.');
+      return;
+    }
+    const currentlyLearning = metaDraft.currentlyLearning
+      .map((item) => ({
+        title: item.title.trim(),
+        focus: item.focus.trim(),
+        progress: Math.max(0, Math.min(100, Number(item.progress) || 0)),
+      }))
+      .filter((item) => item.title.length > 0);
+    const currentlyBuilding = metaDraft.currentlyBuilding
+      .map((item) => ({
+        title: item.title.trim(),
+        focus: item.focus.trim(),
+        ...(item.link?.trim() ? { link: item.link.trim() } : {}),
+      }))
+      .filter((item) => item.title.length > 0);
+    setMetaError('');
+    try {
+      await saveRoadmapMeta({
+        ...roadmapMeta,
+        weeklyHours: hours,
+        streakWeeks,
+        currentlyLearning,
+        currentlyBuilding,
+      });
+    } catch {
+      setMetaError('Save failed. Check admin permissions and try again.');
+    }
+  };
+
+  const handleAddNode = async () => {    const nextOrder = sortedNodes.length + 1;
     const newNode: RoadmapNode = {
       id: `n-${Date.now()}`,
       title: `Milestone ${nextOrder}`,
@@ -460,11 +545,19 @@ export function RoadmapPage() {
                   draft && (
                     <div className="space-y-4 pt-2 border-t border-white/10">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label className="block space-y-1">
+                        <label className="block space-y-1 sm:col-span-2">
                           <span className="micro-label text-[#8A8A85]">Title</span>
                           <input
                             value={draft.title}
                             onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="micro-label text-[#8A8A85]">Phase</span>
+                          <input
+                            value={draft.phase}
+                            onChange={(e) => setDraft({ ...draft, phase: e.target.value })}
                             className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
                           />
                         </label>
@@ -492,6 +585,17 @@ export function RoadmapPage() {
                           </select>
                         </label>
                         <label className="block space-y-1">
+                          <span className="micro-label text-[#8A8A85]">Order</span>
+                          <input
+                            type="number"
+                            value={draft.order}
+                            onChange={(e) =>
+                              setDraft({ ...draft, order: Number(e.target.value) })
+                            }
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1">
                           <span className="micro-label text-[#8A8A85]">
                             Progress ({draft.progress}%)
                           </span>
@@ -506,16 +610,86 @@ export function RoadmapPage() {
                             className="w-full accent-[var(--red)] mt-2"
                           />
                         </label>
+                        <label className="block space-y-1">
+                          <span className="micro-label text-[#8A8A85]">Map X (0-1000)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={1000}
+                            value={draft.x}
+                            onChange={(e) => setDraft({ ...draft, x: Number(e.target.value) })}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1">
+                          <span className="micro-label text-[#8A8A85]">Map Y (0-420)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={420}
+                            value={draft.y}
+                            onChange={(e) => setDraft({ ...draft, y: Number(e.target.value) })}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1 sm:col-span-2">
+                          <span className="micro-label text-[#8A8A85]">Summary</span>
+                          <textarea
+                            rows={2}
+                            value={draft.summary}
+                            onChange={(e) => setDraft({ ...draft, summary: e.target.value })}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1 sm:col-span-2">
+                          <span className="micro-label text-[#8A8A85]">Notes</span>
+                          <textarea
+                            rows={2}
+                            value={draft.notes}
+                            onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="block space-y-1 sm:col-span-2">
+                          <span className="micro-label text-[#8A8A85]">
+                            Related Project Slugs (comma-separated)
+                          </span>
+                          <input
+                            value={draft.relatedProjectSlugs.join(', ')}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                relatedProjectSlugs: e.target.value
+                                  .split(',')
+                                  .map((s) => s.trim())
+                                  .filter(Boolean),
+                              })
+                            }
+                            placeholder={projects.map((p) => p.slug).slice(0, 3).join(', ')}
+                            className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <span className="micro-label text-[#8A8A85]">Toggle Skills</span>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="micro-label text-[#8A8A85]">Skills</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft({
+                                ...draft,
+                                skills: [...draft.skills, { name: 'New skill', done: false }],
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-white/20 text-[10px] uppercase tracking-wider text-[#A3A39C] hover:text-white"
+                          >
+                            <Plus size={11} /> Add Skill
+                          </button>
+                        </div>
                         <div className="space-y-1.5">
                           {draft.skills.map((sk, idx) => (
-                            <label
-                              key={sk.name}
-                              className="flex items-center gap-2.5 text-xs text-white/90 cursor-pointer"
-                            >
+                            <div key={idx} className="flex items-center gap-2">
                               <input
                                 type="checkbox"
                                 checked={sk.done}
@@ -526,11 +700,34 @@ export function RoadmapPage() {
                                 }}
                                 className="accent-[var(--red)]"
                               />
-                              <span>{sk.name}</span>
-                            </label>
+                              <input
+                                value={sk.name}
+                                onChange={(e) => {
+                                  const next = [...draft.skills];
+                                  next[idx] = { ...sk, name: e.target.value };
+                                  setDraft({ ...draft, skills: next });
+                                }}
+                                className="flex-1 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft({
+                                    ...draft,
+                                    skills: draft.skills.filter((_, i) => i !== idx),
+                                  })
+                                }
+                                className="p-1.5 text-[#8A8A85] hover:text-red-400"
+                                aria-label={`Remove skill ${sk.name}`}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
                           ))}
                         </div>
                       </div>
+
+                      {editError && <p role="alert" className="text-xs text-red-400">{editError}</p>}
 
                       <div className="flex flex-wrap items-center gap-2 pt-2">
                         <button
@@ -629,6 +826,193 @@ export function RoadmapPage() {
               </div>
             </div>
 
+            {isAdmin && editMode && (
+              <div className="rounded-2xl bg-[#161616] border border-[var(--red)]/40 p-5 space-y-4">
+                <div>
+                  <p className="micro-label text-[var(--red)]">Edit Roadmap Stats</p>
+                  <p className="text-[11px] text-[#8A8A85] mt-1">
+                    Weekly study hours, streak, currently learning, and currently building.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block space-y-1">
+                    <span className="micro-label text-[#8A8A85]">Weekly Hours</span>
+                    <input
+                      value={metaDraft.weeklyHours}
+                      onChange={(e) =>
+                        setMetaDraft({ ...metaDraft, weeklyHours: e.target.value })
+                      }
+                      placeholder="6, 8, 7, 10, 9, 11, 12, 10"
+                      className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="micro-label text-[#8A8A85]">Streak Weeks</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={metaDraft.streakWeeks}
+                      onChange={(e) =>
+                        setMetaDraft({ ...metaDraft, streakWeeks: Number(e.target.value) })
+                      }
+                      className="w-full rounded-lg bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                    />
+                  </label>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="micro-label text-[#8A8A85]">Currently Learning</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMetaDraft({
+                          ...metaDraft,
+                          currentlyLearning: [
+                            ...metaDraft.currentlyLearning,
+                            { title: '', focus: '', progress: 0 },
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-white/20 text-[10px] uppercase tracking-wider text-[#A3A39C] hover:text-white"
+                    >
+                      <Plus size={11} /> Add
+                    </button>
+                  </div>
+                  {metaDraft.currentlyLearning.map((item, index) => (
+                    <div key={index} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <input
+                        value={item.title}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyLearning];
+                          next[index] = { ...item, title: e.target.value };
+                          setMetaDraft({ ...metaDraft, currentlyLearning: next });
+                        }}
+                        placeholder="Title"
+                        className="sm:col-span-4 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        value={item.focus}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyLearning];
+                          next[index] = { ...item, focus: e.target.value };
+                          setMetaDraft({ ...metaDraft, currentlyLearning: next });
+                        }}
+                        placeholder="Focus"
+                        className="sm:col-span-5 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={item.progress}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyLearning];
+                          next[index] = { ...item, progress: Number(e.target.value) };
+                          setMetaDraft({ ...metaDraft, currentlyLearning: next });
+                        }}
+                        className="sm:col-span-2 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMetaDraft({
+                            ...metaDraft,
+                            currentlyLearning: metaDraft.currentlyLearning.filter(
+                              (_, i) => i !== index,
+                            ),
+                          })
+                        }
+                        className="sm:col-span-1 p-1.5 text-[#8A8A85] hover:text-red-400"
+                        aria-label="Remove learning item"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="micro-label text-[#8A8A85]">Currently Building</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMetaDraft({
+                          ...metaDraft,
+                          currentlyBuilding: [
+                            ...metaDraft.currentlyBuilding,
+                            { title: '', focus: '', link: '' },
+                          ],
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-white/20 text-[10px] uppercase tracking-wider text-[#A3A39C] hover:text-white"
+                    >
+                      <Plus size={11} /> Add
+                    </button>
+                  </div>
+                  {metaDraft.currentlyBuilding.map((item, index) => (
+                    <div key={index} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <input
+                        value={item.title}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyBuilding];
+                          next[index] = { ...item, title: e.target.value };
+                          setMetaDraft({ ...metaDraft, currentlyBuilding: next });
+                        }}
+                        placeholder="Title"
+                        className="sm:col-span-4 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        value={item.focus}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyBuilding];
+                          next[index] = { ...item, focus: e.target.value };
+                          setMetaDraft({ ...metaDraft, currentlyBuilding: next });
+                        }}
+                        placeholder="Focus"
+                        className="sm:col-span-5 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        value={item.link || ''}
+                        onChange={(e) => {
+                          const next = [...metaDraft.currentlyBuilding];
+                          next[index] = { ...item, link: e.target.value };
+                          setMetaDraft({ ...metaDraft, currentlyBuilding: next });
+                        }}
+                        placeholder="Link"
+                        className="sm:col-span-2 rounded-lg bg-white/5 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMetaDraft({
+                            ...metaDraft,
+                            currentlyBuilding: metaDraft.currentlyBuilding.filter(
+                              (_, i) => i !== index,
+                            ),
+                          })
+                        }
+                        className="sm:col-span-1 p-1.5 text-[#8A8A85] hover:text-red-400"
+                        aria-label="Remove building item"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {metaError && <p role="alert" className="text-xs text-red-400">{metaError}</p>}
+                <button
+                  type="button"
+                  onClick={handleSaveMeta}
+                  className="px-4 py-2 rounded-full bg-[var(--red)] text-white micro-label font-semibold"
+                >
+                  Save Roadmap Stats
+                </button>
+              </div>
+            )}
+
             {/* Currently Learning / Building */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
               <div className="rounded-2xl bg-[#161616] border border-white/10 p-5 space-y-3">
@@ -645,6 +1029,31 @@ export function RoadmapPage() {
                     </div>
                   </div>
                 ))}
+                {roadmapMeta.currentlyBuilding.length > 0 && (
+                  <div className="pt-3 mt-3 border-t border-white/10 space-y-3">
+                    <p className="micro-label text-[var(--red)]">Currently Building</p>
+                    {roadmapMeta.currentlyBuilding.map((item) => (
+                      <div key={item.title} className="space-y-1">
+                        {item.link ? (
+                          <a
+                            href={item.link}
+                            target={item.link.startsWith('http') ? '_blank' : undefined}
+                            rel={item.link.startsWith('http') ? 'noopener noreferrer' : undefined}
+                            className="flex items-center justify-between gap-2 text-xs font-medium hover:text-[var(--red)] transition-colors"
+                          >
+                            <span>{item.title}</span>
+                            <ArrowUpRight size={12} className="shrink-0" />
+                          </a>
+                        ) : (
+                          <p className="flex items-center justify-between gap-2 text-xs font-medium">
+                            <span>{item.title}</span>
+                          </p>
+                        )}
+                        <p className="text-[11px] text-[#8A8A85]">{item.focus}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CloudUpload,
@@ -8,23 +8,27 @@ import {
   Inbox,
   LogOut,
   Palette,
-  Plus,
   RotateCcw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import {
+  CredentialsAdminTab,
+  ProjectsAdminTab,
+  SocialsAdminTab,
+  UpdatesAdminTab,
+} from '../components/AdminContentEditors';
 import { PortraitCutoutStudio } from '../components/PortraitCutoutStudio';
 import { SeoHead } from '../components/SeoHead';
 import { usePortfolio } from '../context/PortfolioContext';
 import { ADMIN_EMAIL } from '../data/seed';
-import { ProjectItem, SiteSettings, ThemeMode, UpdateCategory, UpdateEntry } from '../types';
+import { SiteSettings, ThemeMode, UpdateCategory, UpdateEntry } from '../types';
 import {
   DEFAULT_SITE_SETTINGS,
   THEME_PRESETS,
   buildPortfolioViewExcelRows,
   buildResumeDownloadExcelRows,
-  formatDisplayDate,
   isValidHexColor,
   slugify,
   validateUpdateDraft,
@@ -33,6 +37,7 @@ import {
 type AdminTab =
   | 'quick'
   | 'profile'
+  | 'credentials'
   | 'projects'
   | 'updates'
   | 'socials'
@@ -50,8 +55,13 @@ export function AdminPage() {
     signOutAdmin,
     profile,
     projects,
+    roadmapNodes,
     updates,
     socials,
+    certifications,
+    education,
+    experience,
+    skills,
     messages,
     resumeDownloads,
     portfolioViews,
@@ -66,6 +76,10 @@ export function AdminPage() {
     saveUpdate,
     deleteUpdate,
     saveSocial,
+    saveCertifications,
+    saveEducation,
+    saveExperience,
+    saveSkills,
     saveSiteSettings,
     previewSiteSettings,
     toggleMessageRead,
@@ -94,11 +108,27 @@ export function AdminPage() {
 
   // Profile editor state
   const [profDraft, setProfDraft] = useState(profile);
+  const [profBusy, setProfBusy] = useState(false);
 
-  // New project form
-  const [newProjTitle, setNewProjTitle] = useState('');
-  const [newProjSub, setNewProjSub] = useState('');
-  const [newProjUrl, setNewProjUrl] = useState('');
+  useEffect(() => {
+    setProfDraft(profile);
+  }, [profile]);
+
+  const handleSaveProfile = async () => {
+    if (profDraft.firstName.trim().length < 1 || profDraft.headline.trim().length < 2) {
+      showToast('First name and headline are required.', 'error');
+      return;
+    }
+    try {
+      setProfBusy(true);
+      await saveProfile(profDraft);
+    } finally {
+      setProfBusy(false);
+    }
+  };
+
+  const setProf = <K extends keyof typeof profDraft>(key: K, value: (typeof profDraft)[K]) =>
+    setProfDraft((prev) => ({ ...prev, [key]: value }));
 
   const handleQuickPost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,36 +160,6 @@ export function AdminPage() {
     setQpTitle('');
     setQpExcerpt('');
     setQpBody('');
-  };
-
-  const handleAddProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newProjTitle.trim().length < 2) return;
-    const slug = slugify(newProjTitle) || `proj-${Date.now()}`;
-    const item: ProjectItem = {
-      id: slug,
-      slug,
-      title: newProjTitle.trim(),
-      subtitle: newProjSub.trim() || 'AI-assisted project',
-      summary: newProjSub.trim() || 'Describe this project.',
-      description: newProjSub.trim() || 'Add full case study notes.',
-      problem: 'Define problem statement.',
-      approach: 'Describe build approach.',
-      outcome: 'Document shipped results.',
-      tags: ['AI', 'Build'],
-      year: new Date().getFullYear().toString(),
-      status: 'Live Demo',
-      coverUrl: '/src/assets/images/achievement_ai_lab_1797740281202.jpg',
-      liveUrl: newProjUrl.trim() || undefined,
-      pinned: true,
-      order: projects.length + 1,
-      role: 'Builder',
-      stack: ['Python', 'AI'],
-    };
-    await saveProject(item);
-    setNewProjTitle('');
-    setNewProjSub('');
-    setNewProjUrl('');
   };
 
   const handleExportJson = () => {
@@ -370,6 +370,10 @@ export function AdminPage() {
             [
               { id: 'quick', label: 'Quick Post' },
               { id: 'profile', label: 'Profile & Hero' },
+              {
+                id: 'credentials',
+                label: `Credentials (${certifications.length + education.length + experience.length + skills.length})`,
+              },
               { id: 'projects', label: `Projects (${projects.length})` },
               { id: 'updates', label: `Updates (${updates.length})` },
               { id: 'socials', label: 'Socials' },
@@ -476,147 +480,265 @@ export function AdminPage() {
               onSave={savePortraitOverride}
               onReset={resetPortraitOverride}
             />
-            <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-4 max-w-2xl">
-              <h2 className="font-display text-2xl uppercase">Profile & Hero Copy</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="space-y-1">
-                <span className="micro-label text-[var(--muted)]">Status Label</span>
-                <input
-                  value={profDraft.statusLabel}
-                  onChange={(e) => setProfDraft({ ...profDraft, statusLabel: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="micro-label text-[var(--muted)]">Phone</span>
-                <input
-                  value={profDraft.phone}
-                  onChange={(e) =>
-                    setProfDraft({ ...profDraft, phone: e.target.value, phoneIsPlaceholder: false })
-                  }
-                  className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-                />
-              </label>
+            <div className="paper-card rounded-2xl p-6 sm:p-8 space-y-6">
+              <div>
+                <h2 className="font-display text-2xl uppercase">Profile & Hero Copy</h2>
+                <p className="text-xs text-[var(--muted)] mt-1">
+                  Every identity, contact, academic, biography, media, and resume field used across the site.
+                </p>
+              </div>
+
+              <fieldset className="space-y-3">
+                <legend className="micro-label text-[var(--red)]">Identity</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">First Name</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.firstName}
+                      onChange={(e) => setProf('firstName', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Last Name</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.lastName}
+                      onChange={(e) => setProf('lastName', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Full Legal Name</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.fullLegalName}
+                      onChange={(e) => setProf('fullLegalName', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Monogram</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.monogram}
+                      onChange={(e) => setProf('monogram', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Status Label</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.statusLabel}
+                      onChange={(e) => setProf('statusLabel', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Eyebrow Tags</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.eyebrow.join(', ')}
+                      onChange={(e) =>
+                        setProf(
+                          'eyebrow',
+                          e.target.value
+                            .split(',')
+                            .map((item) => item.trim())
+                            .filter(Boolean),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="micro-label text-[var(--red)]">Contact & Availability</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Email</span>
+                    <input
+                      type="email"
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.email}
+                      onChange={(e) => setProf('email', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Phone</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.phone}
+                      onChange={(e) =>
+                        setProfDraft((prev) => ({ ...prev, phone: e.target.value, phoneIsPlaceholder: false }))
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Location</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.location}
+                      onChange={(e) => setProf('location', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Timezone</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.timezone}
+                      onChange={(e) => setProf('timezone', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="micro-label text-[var(--muted)]">Availability</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.availability}
+                      onChange={(e) => setProf('availability', e.target.value)}
+                    />
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={profDraft.phoneIsPlaceholder}
+                    onChange={(e) => setProf('phoneIsPlaceholder', e.target.checked)}
+                    className="accent-[var(--red)]"
+                  />
+                  <span>Show phone as placeholder</span>
+                </label>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="micro-label text-[var(--red)]">Academics</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">University</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.university}
+                      onChange={(e) => setProf('university', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Degree</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.degree}
+                      onChange={(e) => setProf('degree', e.target.value)}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="micro-label text-[var(--red)]">Hero & Biography</legend>
+                <label className="block space-y-1">
+                  <span className="micro-label text-[var(--muted)]">Hero Headline</span>
+                  <input
+                    className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                    value={profDraft.headline}
+                    onChange={(e) => setProf('headline', e.target.value)}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="micro-label text-[var(--muted)]">Short Bio</span>
+                  <textarea
+                    rows={3}
+                    className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                    value={profDraft.shortBio}
+                    onChange={(e) => setProf('shortBio', e.target.value)}
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="micro-label text-[var(--muted)]">Extended Bio</span>
+                  <textarea
+                    rows={4}
+                    className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                    value={profDraft.extendedBio}
+                    onChange={(e) => setProf('extendedBio', e.target.value)}
+                  />
+                </label>
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="micro-label text-[var(--red)]">Media & Resume Links</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="micro-label text-[var(--muted)]">Portrait Image URL</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.portraitUrl}
+                      onChange={(e) => setProf('portraitUrl', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1 sm:col-span-2">
+                    <span className="micro-label text-[var(--muted)]">Footer Image URL</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.footerImageUrl}
+                      onChange={(e) => setProf('footerImageUrl', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Resume PDF URL</span>
+                    <input
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.resumePdfUrl}
+                      onChange={(e) => setProf('resumePdfUrl', e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="micro-label text-[var(--muted)]">Resume Page Count</span>
+                    <input
+                      type="number"
+                      min={1}
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
+                      value={profDraft.resumePageCount}
+                      onChange={(e) => setProf('resumePageCount', Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <button
+                type="button"
+                disabled={profBusy}
+                onClick={handleSaveProfile}
+                className="px-6 py-2.5 rounded-full bg-[var(--red)] text-white micro-label font-semibold disabled:opacity-50"
+              >
+                {profBusy ? 'Saving…' : 'Save Profile'}
+              </button>
             </div>
-            <label className="block space-y-1">
-              <span className="micro-label text-[var(--muted)]">Hero Headline</span>
-              <input
-                value={profDraft.headline}
-                onChange={(e) => setProfDraft({ ...profDraft, headline: e.target.value })}
-                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="micro-label text-[var(--muted)]">Short Bio</span>
-              <textarea
-                rows={3}
-                value={profDraft.shortBio}
-                onChange={(e) => setProfDraft({ ...profDraft, shortBio: e.target.value })}
-                className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => saveProfile(profDraft)}
-              className="px-6 py-2.5 rounded-full bg-[var(--red)] text-white micro-label font-semibold"
-            >
-              Save Profile
-            </button>
           </div>
-          </div>
+        )}
+
+        {tab === 'credentials' && (
+          <CredentialsAdminTab
+            certifications={certifications}
+            education={education}
+            experience={experience}
+            skills={skills}
+            onSaveCertifications={saveCertifications}
+            onSaveEducation={saveEducation}
+            onSaveExperience={saveExperience}
+            onSaveSkills={saveSkills}
+          />
         )}
 
         {tab === 'projects' && (
-          <div className="space-y-6">
-            <form onSubmit={handleAddProject} className="paper-card rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-              <input
-                placeholder="New project title"
-                value={newProjTitle}
-                onChange={(e) => setNewProjTitle(e.target.value)}
-                className="rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Short subtitle"
-                value={newProjSub}
-                onChange={(e) => setNewProjSub(e.target.value)}
-                className="rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-              />
-              <input
-                placeholder="Live URL (optional)"
-                value={newProjUrl}
-                onChange={(e) => setNewProjUrl(e.target.value)}
-                className="rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[var(--red)] text-white micro-label"
-              >
-                <Plus size={13} /> Add Project
-              </button>
-            </form>
-
-            <div className="space-y-3">
-              {projects.map((p) => (
-                <div key={p.id} className="paper-card rounded-xl p-4 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-bold text-sm truncate">{p.title}</p>
-                    <p className="text-xs text-[var(--muted)] truncate">{p.subtitle}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => saveProject({ ...p, pinned: !p.pinned })}
-                      className={`px-3 py-1 rounded-full micro-label border ${
-                        p.pinned ? 'border-[var(--red)] text-[var(--red)]' : 'border-[var(--hairline)] text-[var(--muted)]'
-                      }`}
-                    >
-                      {p.pinned ? 'Pinned' : 'Pin'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteProject(p.id)}
-                      className="p-2 text-[var(--muted)] hover:text-[var(--red)]"
-                      aria-label={`Delete ${p.title}`}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ProjectsAdminTab projects={projects} onSave={saveProject} onDelete={deleteProject} />
         )}
 
         {tab === 'updates' && (
-          <div className="space-y-3">
-            {updates.map((u) => (
-              <div key={u.id} className="paper-card rounded-xl p-4 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="micro-label text-[var(--red)]">
-                    {u.category} · {formatDisplayDate(u.date)}
-                  </p>
-                  <p className="font-bold text-sm truncate">{u.title}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => deleteUpdate(u.id)}
-                  className="p-2 text-[var(--muted)] hover:text-[var(--red)] shrink-0"
-                  aria-label={`Delete ${u.title}`}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+          <UpdatesAdminTab
+            updates={updates}
+            roadmapNodes={roadmapNodes}
+            onSave={saveUpdate}
+            onDelete={deleteUpdate}
+          />
         )}
 
-        {tab === 'socials' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {socials.map((soc) => (
-              <SocialEditorCard key={soc.id} social={soc} onSave={saveSocial} />
-            ))}
-          </div>
-        )}
+        {tab === 'socials' && <SocialsAdminTab socials={socials} onSave={saveSocial} />}
 
         {tab === 'inbox' && (
           <div className="space-y-3">
@@ -689,40 +811,6 @@ export function AdminPage() {
           />
         )}
       </div>
-    </div>
-  );
-}
-
-function SocialEditorCard({
-  social,
-  onSave,
-}: {
-  social: ReturnType<typeof usePortfolio>['socials'][number];
-  onSave: ReturnType<typeof usePortfolio>['saveSocial'];
-}) {
-  const [draft, setDraft] = useState(social);
-  return (
-    <div className="paper-card rounded-xl p-5 space-y-3">
-      <p className="micro-label text-[var(--red)]">{social.label}</p>
-      <input
-        value={draft.handle}
-        onChange={(e) => setDraft({ ...draft, handle: e.target.value, isPlaceholder: false })}
-        placeholder="Handle"
-        className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-xs"
-      />
-      <input
-        value={draft.url}
-        onChange={(e) => setDraft({ ...draft, url: e.target.value, isPlaceholder: false })}
-        placeholder="Profile URL"
-        className="w-full rounded-lg border border-[var(--hairline)] bg-[var(--bg)] px-3 py-2 text-xs"
-      />
-      <button
-        type="button"
-        onClick={() => onSave(draft)}
-        className="px-4 py-1.5 rounded-full bg-[#141414] text-[#F7F5F0] micro-label hover:bg-[var(--red)]"
-      >
-        Save {social.label}
-      </button>
     </div>
   );
 }

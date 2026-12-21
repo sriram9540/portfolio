@@ -138,6 +138,10 @@ interface PortfolioContextValue {
   saveUpdate: (entry: UpdateEntry) => Promise<void>;
   deleteUpdate: (updateId: string) => Promise<void>;
   saveSocial: (social: SocialLink) => Promise<void>;
+  saveCertifications: (items: CertificationItem[]) => Promise<void>;
+  saveEducation: (items: EducationItem[]) => Promise<void>;
+  saveExperience: (items: ExperienceItem[]) => Promise<void>;
+  saveSkills: (items: SkillGroup[]) => Promise<void>;
   toggleMessageRead: (id: string, read: boolean) => Promise<void>;
   deleteMessage: (id: string) => Promise<void>;
   deleteResumeDownload: (id: string) => Promise<void>;
@@ -187,6 +191,11 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [roadmapMeta, setRoadmapMeta] = useState<RoadmapMeta>(INITIAL_ROADMAP_META);
   const [updates, setUpdates] = useState<UpdateEntry[]>(INITIAL_UPDATES);
   const [socials, setSocials] = useState<SocialLink[]>(INITIAL_SOCIALS);
+  const [certifications, setCertifications] =
+    useState<CertificationItem[]>(INITIAL_CERTIFICATIONS);
+  const [education, setEducation] = useState<EducationItem[]>(INITIAL_EDUCATION);
+  const [experience, setExperience] = useState<ExperienceItem[]>(INITIAL_EXPERIENCE);
+  const [skills, setSkills] = useState<SkillGroup[]>(INITIAL_SKILLS);
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [resumeDownloads, setResumeDownloads] = useState<ResumeDownloadRecord[]>([]);
   const [portfolioViews, setPortfolioViews] = useState<PortfolioViewRecord[]>([]);
@@ -395,7 +404,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       setLoadingData(true);
       try {
         const [siteSnap, projSnap, nodeSnap, updSnap, socSnap] = await Promise.all([
-          getDocs(query(collection(db, 'siteContent'), limit(10))),
+          getDocs(query(collection(db, 'siteContent'), limit(20))),
           getDocs(query(collection(db, 'projects'), limit(30))),
           getDocs(query(collection(db, 'roadmapNodes'), limit(40))),
           getDocs(query(collection(db, 'updates'), limit(60))),
@@ -430,6 +439,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
             } catch {
               // ignore storage errors
             }
+          }
+          const docItems = (d.data() as { items?: unknown }).items;
+          if (d.id === 'certifications' && Array.isArray(docItems)) {
+            setCertifications(docItems as CertificationItem[]);
+          }
+          if (d.id === 'education' && Array.isArray(docItems)) {
+            setEducation(docItems as EducationItem[]);
+          }
+          if (d.id === 'experience' && Array.isArray(docItems)) {
+            setExperience(docItems as ExperienceItem[]);
+          }
+          if (d.id === 'skills' && Array.isArray(docItems)) {
+            setSkills(docItems as SkillGroup[]);
           }
         });
 
@@ -703,7 +725,75 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         }
       }, 'Profile saved.');
     },
-    [persistLocalCache, runSave],
+    [runSave, persistLocalCache],
+  );
+
+  const saveCertifications = useCallback(
+    async (items: CertificationItem[]) => {
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'certifications'), {
+            items,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/certifications');
+        }
+      }, 'Certifications saved.');
+      setCertifications(items);
+    },
+    [runSave],
+  );
+
+  const saveEducation = useCallback(
+    async (items: EducationItem[]) => {
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'education'), {
+            items,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/education');
+        }
+      }, 'Education saved.');
+      setEducation(items);
+    },
+    [runSave],
+  );
+
+  const saveExperience = useCallback(
+    async (items: ExperienceItem[]) => {
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'experience'), {
+            items,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/experience');
+        }
+      }, 'Experience saved.');
+      setExperience(items);
+    },
+    [runSave],
+  );
+
+  const saveSkills = useCallback(
+    async (items: SkillGroup[]) => {
+      await runSave(async () => {
+        try {
+          await setDoc(doc(db, 'siteContent', 'skills'), {
+            items,
+            updatedAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'siteContent/skills');
+        }
+      }, 'Skills saved.');
+      setSkills(items);
+    },
+    [runSave],
   );
 
   const savePortraitOverride = useCallback(
@@ -938,6 +1028,23 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
           ...roadmapMeta,
           updatedAt: new Date().toISOString(),
         });
+        const contentUpdatedAt = new Date().toISOString();
+        batch.set(doc(db, 'siteContent', 'certifications'), {
+          items: certifications,
+          updatedAt: contentUpdatedAt,
+        });
+        batch.set(doc(db, 'siteContent', 'education'), {
+          items: education,
+          updatedAt: contentUpdatedAt,
+        });
+        batch.set(doc(db, 'siteContent', 'experience'), {
+          items: experience,
+          updatedAt: contentUpdatedAt,
+        });
+        batch.set(doc(db, 'siteContent', 'skills'), {
+          items: skills,
+          updatedAt: contentUpdatedAt,
+        });
         projects.slice(0, 10).forEach((p) => batch.set(doc(db, 'projects', p.id), p));
         roadmapNodes.slice(0, 12).forEach((n) => batch.set(doc(db, 'roadmapNodes', n.id), n));
         updates.slice(0, 10).forEach((u) => batch.set(doc(db, 'updates', u.id), u));
@@ -947,7 +1054,20 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         handleFirestoreError(error, OperationType.WRITE, 'batch_seed');
       }
     }, 'Synced current portfolio data to Firestore.');
-  }, [isAdmin, profile, projects, roadmapMeta, roadmapNodes, runSave, socials, updates]);
+  }, [
+    certifications,
+    education,
+    experience,
+    isAdmin,
+    profile,
+    projects,
+    roadmapMeta,
+    roadmapNodes,
+    runSave,
+    skills,
+    socials,
+    updates,
+  ]);
 
   const exportBackupJson = useCallback(() => {
     return JSON.stringify(
@@ -959,15 +1079,26 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         roadmapMeta,
         updates,
         socials,
-        education: INITIAL_EDUCATION,
-        experience: INITIAL_EXPERIENCE,
-        skills: INITIAL_SKILLS,
-        certifications: INITIAL_CERTIFICATIONS,
+        education,
+        experience,
+        skills,
+        certifications,
       },
       null,
       2,
     );
-  }, [profile, projects, roadmapMeta, roadmapNodes, socials, updates]);
+  }, [
+    certifications,
+    education,
+    experience,
+    profile,
+    projects,
+    roadmapMeta,
+    roadmapNodes,
+    skills,
+    socials,
+    updates,
+  ]);
 
   const activePortraitUrl = portraitOverride?.dataUrl || profile.portraitUrl;
 
@@ -989,10 +1120,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       roadmapMeta,
       updates,
       socials,
-      education: INITIAL_EDUCATION,
-      experience: INITIAL_EXPERIENCE,
-      skills: INITIAL_SKILLS,
-      certifications: INITIAL_CERTIFICATIONS,
+      education,
+      experience,
+      skills,
+      certifications,
       messages,
       resumeDownloads,
       portfolioViews,
@@ -1023,6 +1154,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       saveUpdate,
       deleteUpdate,
       saveSocial,
+      saveCertifications,
+      saveEducation,
+      saveExperience,
+      saveSkills,
       toggleMessageRead,
       deleteMessage,
       deleteResumeDownload,
@@ -1051,6 +1186,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       roadmapMeta,
       updates,
       socials,
+      certifications,
+      education,
+      experience,
+      skills,
       messages,
       resumeDownloads,
       portfolioViews,
@@ -1081,6 +1220,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       saveUpdate,
       deleteUpdate,
       saveSocial,
+      saveCertifications,
+      saveEducation,
+      saveExperience,
+      saveSkills,
       toggleMessageRead,
       deleteMessage,
       deleteResumeDownload,
