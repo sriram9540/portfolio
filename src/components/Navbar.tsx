@@ -88,14 +88,28 @@ export function Navbar() {
           </button>
         </div>
 
-        {/* Center Zone: Monogram */}
+        {/* Center Zone: Brand Logo */}
         <button
           type="button"
           onClick={() => handleLink('/')}
-          className="group flex flex-col items-center justify-center whitespace-nowrap focus:outline-none"
+          className="group flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap text-[var(--red)] focus:outline-none"
           aria-label="Go to Home"
         >
-          <span className="font-display text-2xl sm:text-[26px] tracking-[-0.06em] leading-none text-[var(--red)] group-hover:scale-105 transition-transform">
+          <span
+            aria-hidden="true"
+            className="block h-6 w-9 sm:h-7 sm:w-11 bg-current transition-transform duration-200 group-hover:scale-105"
+            style={{
+              maskImage: "url('/assets/brand/logo-mark.png')",
+              WebkitMaskImage: "url('/assets/brand/logo-mark.png')",
+              maskRepeat: 'no-repeat',
+              WebkitMaskRepeat: 'no-repeat',
+              maskPosition: 'center',
+              WebkitMaskPosition: 'center',
+              maskSize: 'contain',
+              WebkitMaskSize: 'contain',
+            }}
+          />
+          <span className="font-display text-[22px] sm:text-[26px] tracking-[-0.06em] leading-none transition-transform duration-200 group-hover:scale-105">
             {profile.firstName}
           </span>
         </button>
